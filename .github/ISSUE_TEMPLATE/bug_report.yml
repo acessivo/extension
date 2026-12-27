@@ -1,0 +1,31 @@
+name: Bug report
+description: Something in the extension or its reports does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not paste personal data or screenshots of signed-in pages from sites you audit. Use the fixture site or a public page to show the problem.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The steps you took, and a public URL or minimal HTML that shows the problem.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: Shown at the bottom of the side panel.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and version, operating system, and the screen reader or other assistive technology you used, if any.

@@ -1,0 +1,48 @@
+# Weekly, grouped updates.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/London
+    open-pull-requests-limit: 5
+    ignore:
+      # typescript-eslint 8 supports TypeScript below 6.1. Lift this when it
+      # supports TypeScript 7 (the native compiler).
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+      # Type definitions for the oldest supported Node.js release.
+      - dependency-name: '@types/node'
+        versions: ['>=25']
+      # axe-core comes with @acessivo/scanner once the extension depends on
+      # it, and must match the scanner's version (EXTENSION.md section 11).
+      - dependency-name: axe-core
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm-development:
+        dependency-type: development
+        update-types: [minor, patch]
+      npm-production:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/London
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      github-actions:
+        patterns: ['*']
