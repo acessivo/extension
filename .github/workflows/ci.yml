@@ -1,0 +1,103 @@
+# Checks for every pull request and every push to main. main accepts changes
+# only through pull requests whose checks pass (EXTENSION.md section 14), so
+# the job names here are the required checks in the ruleset: renaming a job
+# means updating the ruleset too. Superseded runs are cancelled.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Checks whose result does not depend on the operating system, so they
+  # run once.
+  checks:
+    name: Type check, lint, format and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      # Only what is bundled into the extension: development tools never
+      # reach users.
+      - name: Audit the runtime dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+
+  # Both browsers' packages, built and tested on Linux and Windows
+  # (EXTENSION.md milestone 0).
+  test:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      # The runners have Firefox installed; its test must not be skipped.
+      REQUIRE_FIREFOX: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check the Firefox build with Mozilla's add-on linter
+        run: npm run lint:firefox
+      - name: Install Chromium for Playwright
+        run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - name: Find Firefox
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "FIREFOX=C:\\Program Files\\Mozilla Firefox\\firefox.exe" >> "$GITHUB_ENV"
+          else
+            echo "FIREFOX=$(command -v firefox)" >> "$GITHUB_ENV"
+          fi
+      - run: npm run test:e2e
+
+  messages:
+    name: Commit and pull request messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            node scripts/check-commit-msg.mjs --range "$HEAD"
+          else
+            node scripts/check-commit-msg.mjs --range "$BASE..$HEAD"
+          fi
+      - name: Check pull request title and description
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/check-commit-msg.mjs --pr

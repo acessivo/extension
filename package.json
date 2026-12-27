@@ -1,0 +1,55 @@
+{
+  "name": "acessivo-audit-extension",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser extension for Chrome, Edge and Firefox that guides a manual accessibility audit in the auditor's own browser, including pages behind a sign-in, and writes a manual audit report.",
+  "homepage": "https://acessivo.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acessivo/extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/acessivo/extension/issues"
+  },
+  "license": "MIT",
+  "author": "Pedro Ferreira <pedro@acessivo.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "postinstall": "wxt prepare",
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "npm run build:chrome && npm run build:firefox",
+    "build:chrome": "wxt build -b chrome",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip -b chrome && wxt zip -b firefox",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "fixtures": "node fixtures/server.ts",
+    "commit-msg:check": "node scripts/check-commit-msg.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "axe-core": "4.14.1",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.1",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2",
+    "web-ext": "10.10.0",
+    "wxt": "0.21.5"
+  }
+}

@@ -1,0 +1,31 @@
+import { defineConfig } from 'wxt';
+
+// One code base for Chrome, Edge and Firefox, all on Manifest V3
+// (EXTENSION.md section 9). Permissions are added only when a feature uses
+// them, so the store listings show the shortest possible warning.
+export default defineConfig({
+  srcDir: 'src',
+  outDir: '.output',
+  imports: false,
+  manifestVersion: 3,
+  manifest: ({ browser }) => ({
+    name: 'Acessivo Audit',
+    description:
+      'Guides a manual accessibility audit in your own browser, including pages behind a sign-in, and writes the report.',
+    homepage_url: 'https://acessivo.com',
+    action: { default_title: 'Open Acessivo Audit' },
+    ...(browser === 'firefox'
+      ? {
+          browser_specific_settings: {
+            gecko: {
+              id: 'audit@acessivo.com',
+              // The oldest release, on desktop and Android, that knows the
+              // data collection declaration. Current ESR releases are newer.
+              strict_min_version: '142.0',
+              data_collection_permissions: { required: ['none'] },
+            },
+          },
+        }
+      : { permissions: ['sidePanel'] }),
+  }),
+});
