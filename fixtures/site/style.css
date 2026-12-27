@@ -1,0 +1,14 @@
+body {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  margin: 0 auto;
+  max-width: 50rem;
+  padding: 1rem;
+  color: #1a1a1a;
+  background: #fff;
+}
+
+/* Known issue: text below the WCAG 1.4.3 contrast minimum (about 2.3 to 1). */
+.faint {
+  color: #999;
+}

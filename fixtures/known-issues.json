@@ -1,0 +1,13 @@
+{
+  "description": "axe-core rules that fail on each fixture page with the WCAG 2.2 AA tags, and whether the page needs a sign-in. The end-to-end tests check the fixture site against this list.",
+  "pages": [
+    { "path": "/", "signedIn": false, "failures": ["image-alt"] },
+    { "path": "/sign-in", "signedIn": false, "failures": [] },
+    {
+      "path": "/account",
+      "signedIn": true,
+      "failures": ["button-name", "color-contrast", "label"]
+    },
+    { "path": "/account/orders", "signedIn": true, "failures": ["link-name", "list"] }
+  ]
+}
