@@ -1,5 +1,5 @@
 import { RESULTS_SCHEMA_VERSION } from '../scanner.ts';
-import type { Issue, PageResult, ScanResults } from '../scanner.ts';
+import type { PageResult, ScanResults } from '../scanner.ts';
 import { emptyDetails, inScope, newAudit, newPage, normalizeBaseUrl } from './audit.ts';
 import type {
   Audit,
@@ -262,31 +262,6 @@ export function auditFromScan(
     evidence: options.evidence,
   };
   return { ...audit, pages: pagesFromScan(results, now), scan };
-}
-
-/** The scanned page an audit page is linked to. */
-export function scannedPage(audit: Audit, page: AuditPage): PageResult | undefined {
-  if (page.scanPage === undefined) return undefined;
-  return audit.scan?.results.pages.find((p) => p.number === page.scanPage);
-}
-
-/**
- * The scan's issues on one scanned page: its own, and the site-wide ones
- * found on it, with only the elements reported there.
- */
-export function scanIssuesOn(results: ScanResults, number: number): Omit<Issue, 'id'>[] {
-  const issues: Omit<Issue, 'id'>[] = [];
-  for (const issue of results.issues) {
-    const rest: Partial<Issue> = { ...issue };
-    delete rest.id;
-    if (issue.pages === undefined) {
-      if (issue.page === number) issues.push(rest as Omit<Issue, 'id'>);
-    } else if (issue.pages.includes(number)) {
-      const nodes = issue.nodes.filter((n) => n.pages === undefined || n.pages.includes(number));
-      if (nodes.length > 0) issues.push({ ...(rest as Omit<Issue, 'id'>), nodes });
-    }
-  }
-  return issues;
 }
 
 /**

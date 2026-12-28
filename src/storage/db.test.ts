@@ -16,7 +16,6 @@ import {
   getEvidence,
   listAudits,
   listEvidence,
-  migrateAudit,
   openAuditDb,
   saveAudit,
   saveEvidence,
@@ -68,18 +67,7 @@ describe('audit storage', () => {
   });
 });
 
-describe('migrateAudit', () => {
-  it('accepts the current format', () => {
-    const a = audit('a', '2026-12-01T00:00:00Z');
-    expect(migrateAudit(a)).toBe(a);
-  });
-
-  it('refuses what is not an audit, or is from a newer version', () => {
-    expect(() => migrateAudit(null)).toThrow(/not an Acessivo Audit audit/);
-    expect(() => migrateAudit({ formatVersion: 'one' })).toThrow(/no valid format version/);
-    expect(() => migrateAudit({ formatVersion: 99 })).toThrow(/newer version.*format 99/);
-  });
-
+describe('captures', () => {
   it('keeps screenshots waiting to be attached, oldest first, and deletes them', async () => {
     const db = await fresh();
     const capture = (id: string, takenAt: string) => ({

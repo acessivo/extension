@@ -7,7 +7,7 @@ A browser extension for Chrome, Edge and Firefox that guides a manual accessibil
 
 Everything stays on your computer: no account, no server, no telemetry. See the [privacy policy](PRIVACY.md).
 
-Status: early development, not yet published in the browser stores. This version keeps audits in your browser, started from the browser or from a scan's output folder: their pages, automated checks, checklist, findings with screenshots and reviews, with export and import as zip files; reports follow (see the [changelog](CHANGELOG.md)).
+Status: early development, not yet published in the browser stores. This version keeps audits in your browser, started from the browser or from a scan's output folder: their pages, automated checks, checklist, findings with screenshots and reviews, with export and import as zip files. An exported audit is an `audit.json` in Acessivo Scanner's audit file format, so `npx @acessivo/scanner report audit.json` writes its manual audit report once the zip file is unzipped; reports from the extension itself follow (see the [changelog](CHANGELOG.md)).
 
 ## Try it from source
 

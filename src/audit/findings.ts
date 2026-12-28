@@ -1,4 +1,6 @@
 import {
+  auditFingerprintUrl,
+  auditPageIssues,
   compareCriteria,
   criteriaInScope,
   issueFingerprint,
@@ -6,7 +8,6 @@ import {
 } from '../scanner.ts';
 import type { Impact, Issue } from '../scanner.ts';
 import { redactSnippet } from './redact.ts';
-import { fingerprintUrl, pageIssues } from './runs.ts';
 import type { Audit, AuditPage, Finding, PickedElement, Review } from './types.ts';
 
 export const SEVERITY_LABELS: Record<Impact, string> = {
@@ -39,6 +40,8 @@ export function emptyFinding(options: {
     recommendation: '',
     transcript: '',
     evidence: [],
+    // Set by saveFinding, from what the finding holds by then.
+    fingerprint: '',
     createdAt: time,
     updatedAt: time,
   };
@@ -102,7 +105,7 @@ function elementKey(n: { selector: string; html: string }): string {
  * the browser.
  */
 export function sameIssueOn(audit: Audit, page: AuditPage, issue: Issue): Issue | undefined {
-  return matchIssue(pageIssues(audit, page), issue);
+  return matchIssue(auditPageIssues(audit, page), issue);
 }
 
 /** The result among others that is the same as this one (see sameIssueOn). */
@@ -144,7 +147,7 @@ export function findingFingerprint(audit: Audit, finding: Finding): string {
     finding.elements[0] ? normalizeSelector(finding.elements[0].selector) : '',
     'fail',
     [...finding.criteria].sort(compareCriteria),
-    first ? fingerprintUrl(audit, first) : '',
+    first ? auditFingerprintUrl(audit, first) : '',
     undefined,
     siteWide,
   );

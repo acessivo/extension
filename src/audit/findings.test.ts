@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { auditPageIssues } from '../scanner.ts';
 import type { Issue } from '../scanner.ts';
 import { emptyDetails, makeSelection, newAudit } from './audit.ts';
 import {
@@ -17,7 +18,6 @@ import {
   setReview,
 } from './findings.ts';
 import { addPage } from './pages.ts';
-import { pageIssues } from './runs.ts';
 import type { Audit, PageRun } from './types.ts';
 
 function audit(): Audit {
@@ -179,7 +179,7 @@ describe('the same result on several pages', () => {
   it('is matched on the shared element, as the scanner groups site-wide issues', () => {
     const a = twoPages();
     const [account, orders] = a.pages;
-    const onAccount = pageIssues(a, account!)[0]!;
+    const onAccount = auditPageIssues(a, account!)[0]!;
     const onOrders = sameIssueOn(a, orders!, onAccount);
     expect(onOrders?.ruleId).toBe('image-alt');
     // Each page keeps its own fingerprint, from its own address.
@@ -190,7 +190,7 @@ describe('the same result on several pages', () => {
 
   it('is not matched on another element or another rule', () => {
     const a = twoPages();
-    const onOrders = pageIssues(a, a.pages[1]!)[0]!;
+    const onOrders = auditPageIssues(a, a.pages[1]!)[0]!;
     const elsewhere = { ...onOrders, nodes: onOrders.nodes.slice(1) };
     expect(issuePages(a, elsewhere, 'p2')).toEqual(['p2']);
     expect(sameIssueOn(a, a.pages[0]!, { ...onOrders, ruleId: 'role-img-alt' })).toBeUndefined();

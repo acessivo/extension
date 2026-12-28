@@ -98,13 +98,17 @@ describe('new audits and pages', () => {
       id: 'a1',
     });
     expect(audit).toMatchObject({
-      formatVersion: 1,
+      schemaVersion: '1.0.0',
+      tool: { name: 'Acessivo Audit' },
       id: 'a1',
       createdAt: '2026-12-28T10:00:00.000Z',
       start: 'browser',
       pages: [],
+      processes: [],
       findings: [],
       reviews: [],
+      requirements: [],
+      evidence: [],
     });
     expect(audit.details.personalData).toBe(true);
   });

@@ -8,10 +8,16 @@ import {
   setReview,
 } from '../audit/findings.ts';
 import { GATE_LABELS, findPage, isSignedIn } from '../audit/pages.ts';
-import { addRun, deleteRun, pageIssues, stateTitle } from '../audit/runs.ts';
+import { addRun, deleteRun, stateTitle } from '../audit/runs.ts';
 import type { Audit, AuditPage, PageRun } from '../audit/types.ts';
 import { runChecks } from '../checks/run.ts';
-import { axeRulesData, criterion, criterionName, isInBrowserState } from '../scanner.ts';
+import {
+  auditPageIssues,
+  axeRulesData,
+  criterion,
+  criterionName,
+  isInBrowserState,
+} from '../scanner.ts';
 import type { Issue, WcagVersion } from '../scanner.ts';
 import { getAudit } from '../storage/db.ts';
 import { currentWebPage, samePage } from '../tabs.ts';
@@ -45,7 +51,7 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
       ),
     ];
   }
-  const issues = pageIssues(audit, page);
+  const issues = auditPageIssues(audit, page);
   const ctx: ResultContext = {
     app,
     audit,
@@ -53,7 +59,7 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
     version: audit.selection.wcagVersion,
     others: audit.pages
       .filter((p) => p.id !== page.id)
-      .map((p) => ({ page: p, issues: pageIssues(audit, p) })),
+      .map((p) => ({ page: p, issues: auditPageIssues(audit, p) })),
   };
   return [
     h(

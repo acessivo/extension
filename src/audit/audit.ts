@@ -1,6 +1,7 @@
 import { DEFAULT_PROFILE, selectProfiles } from '../scanner.ts';
 import type { WcagLevel, WcagVersion } from '../scanner.ts';
-import { AUDIT_FORMAT_VERSION } from './types.ts';
+import { auditTool } from './migrate.ts';
+import { AUDIT_SCHEMA_VERSION } from './types.ts';
 import type { Audit, AuditDetails, AuditPage, AuditSelection, AuditStart } from './types.ts';
 
 /** The date part of an ISO time, YYYY-MM-DD, in the auditor's time zone. */
@@ -92,7 +93,8 @@ export function newAudit(options: {
 }): Audit {
   const time = (options.now ?? new Date()).toISOString();
   return {
-    formatVersion: AUDIT_FORMAT_VERSION,
+    schemaVersion: AUDIT_SCHEMA_VERSION,
+    tool: auditTool(),
     id: options.id ?? crypto.randomUUID(),
     createdAt: time,
     updatedAt: time,
@@ -100,8 +102,11 @@ export function newAudit(options: {
     details: options.details,
     selection: options.selection,
     pages: [],
+    processes: [],
     findings: [],
     reviews: [],
+    requirements: [],
+    evidence: [],
   };
 }
 

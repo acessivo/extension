@@ -10,7 +10,7 @@ import { MANUAL_RESULTS } from '../audit/types.ts';
 import type { Audit, AuditPage } from '../audit/types.ts';
 import { getAudit } from '../storage/db.ts';
 import type { App } from './app.ts';
-import { pageIssues } from '../audit/runs.ts';
+import { auditPageIssues } from '../scanner.ts';
 import type { Issue } from '../scanner.ts';
 import { h, hidden, record, replace, uid } from './dom.ts';
 import { guidance } from './guidance.ts';
@@ -40,7 +40,7 @@ export function checklistSection(
   openId?: string,
 ): HTMLElement {
   const groups = checklist(audit, page);
-  const issues = pageIssues(audit, page).filter((i) => !i.bestPractice);
+  const issues = auditPageIssues(audit, page).filter((i) => !i.bestPractice);
   const counts = progress(groups);
   const done = counts.total - counts['not-tested'];
   return h(
