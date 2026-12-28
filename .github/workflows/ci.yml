@@ -60,6 +60,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:e2e
       - name: Check the Firefox build with Mozilla's add-on linter
         run: npm run lint:firefox
       - name: Install Chromium for Playwright

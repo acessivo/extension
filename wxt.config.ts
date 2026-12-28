@@ -8,14 +8,21 @@ export default defineConfig({
   outDir: '.output',
   imports: false,
   manifestVersion: 3,
-  manifest: ({ browser }) => ({
+  manifest: ({ browser, mode }) => ({
     name: 'Acessivo Audit',
     description:
       'Guides a manual accessibility audit in your own browser, including pages behind a sign-in, and writes the report.',
     homepage_url: 'https://acessivo.com',
     action: { default_title: 'Open Acessivo Audit' },
+    // Host access is asked for at run time, per audit, for its sites only.
+    optional_host_permissions: ['http://*/*', 'https://*/*'],
+    // The end-to-end test build only (npm run build:e2e): browsers cannot
+    // be made to accept the access prompt in tests, so the fixture site's
+    // host is granted at install instead.
+    ...(mode === 'e2e' ? { host_permissions: ['http://127.0.0.1/*'] } : {}),
     ...(browser === 'firefox'
       ? {
+          permissions: ['unlimitedStorage', 'activeTab'],
           browser_specific_settings: {
             gecko: {
               id: 'audit@acessivo.com',
@@ -26,6 +33,6 @@ export default defineConfig({
             },
           },
         }
-      : { permissions: ['sidePanel'] }),
+      : { permissions: ['sidePanel', 'unlimitedStorage', 'activeTab'] }),
   }),
 });

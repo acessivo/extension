@@ -6,9 +6,10 @@ import type { Page } from 'playwright';
 
 export const root = new URL('../../', import.meta.url);
 
-/** The built extension for a browser, as WXT writes it. */
-export function extensionDir(browser: 'chrome' | 'firefox'): string {
-  return fileURLToPath(new URL(`.output/${browser}-mv3/`, root));
+/** The built extension for a browser, as WXT writes it; chrome-e2e is the end-to-end test build. */
+export function extensionDir(browser: 'chrome' | 'chrome-e2e' | 'firefox'): string {
+  const dir = browser === 'chrome-e2e' ? 'chrome-mv3-e2e' : `${browser}-mv3`;
+  return fileURLToPath(new URL(`.output/${dir}/`, root));
 }
 
 export function readManifest(browser: 'chrome' | 'firefox'): Record<string, unknown> {
