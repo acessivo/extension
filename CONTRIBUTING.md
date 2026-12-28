@@ -26,7 +26,7 @@ Commands:
 - `npm run lint`: ESLint, with no warnings allowed; `npm run lint:firefox` checks the Firefox build with Mozilla's add-on linter.
 - `npm run format`: format with Prettier; `npm run format:check` only checks.
 - `npm test`: unit tests; `npm run test:watch` reruns them on changes.
-- `npm run test:e2e`: end-to-end tests, after `npm run build`. They load the built extension in Chromium (install it once with `npx playwright install chromium`) and in Firefox. The Firefox test is skipped when Firefox is not found; set `FIREFOX` to its path if it is installed somewhere else.
+- `npm run test:e2e`: end-to-end tests, after `npm run build` and `npm run build:e2e`. The end-to-end build (`.output/chrome-mv3-e2e`) differs from the release build only in having access to the fixture site's host from installation, since tests cannot answer the browser's access prompt. They load the built extension in Chromium (install it once with `npx playwright install chromium`) and in Firefox. The Firefox test is skipped when Firefox is not found; set `FIREFOX` to its path if it is installed somewhere else.
 - `npm run fixtures`: serve the fixture site (`fixtures/site/`) on http://127.0.0.1:4174/. Sign in as `auditor` with the password `correct horse battery staple`. The known issues on each page are listed in `fixtures/known-issues.json`, and the end-to-end tests check them.
 
 Continuous integration runs the type check, lint, format check and an audit of the runtime dependencies once, then builds both browsers' packages and runs the unit and end-to-end tests on Linux and Windows. It also checks commit messages and the pull request title and description, and runs CodeQL.

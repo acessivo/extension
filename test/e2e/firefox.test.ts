@@ -33,8 +33,9 @@ describe('the Firefox build', () => {
     const manifest = readManifest('firefox');
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.sidebar_action).toMatchObject({ default_panel: 'sidepanel.html' });
-    expect(manifest.permissions).toBeUndefined();
+    expect(manifest.permissions).toEqual(['unlimitedStorage', 'activeTab']);
     expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
     expect(manifest.browser_specific_settings).toEqual({
       gecko: {
         id: 'audit@acessivo.com',

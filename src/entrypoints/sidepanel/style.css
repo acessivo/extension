@@ -2,6 +2,17 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  --accent: #0b57d0;
+  --error: #b3261e;
+  --muted: #5f6368;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #a8c7fa;
+    --error: #f2b8b5;
+    --muted: #bdc1c6;
+  }
 }
 
 body {
@@ -12,4 +23,101 @@ body {
 h1 {
   font-size: 1.25rem;
   margin-top: 0;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin-top: 1.5rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hint {
+  display: block;
+  color: var(--muted);
+}
+
+.field label,
+.field .hint {
+  display: block;
+}
+
+.field input[type='text'],
+.field input[type='date'],
+.field select,
+.field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+.field.checkbox label {
+  display: inline;
+}
+
+.choices {
+  list-style: none;
+  padding: 0;
+}
+
+.choices li {
+  margin-bottom: 0.5rem;
+}
+
+fieldset {
+  margin: 1rem 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.25rem 0.75rem;
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.audits > li {
+  margin-bottom: 0.75rem;
+}
+
+.error-summary {
+  border: 3px solid var(--error);
+  padding: 0 1rem;
+  margin-bottom: 1rem;
+}
+
+.error-message {
+  display: block;
+  color: var(--error);
+  font-weight: bold;
+}
+
+[aria-invalid='true'] {
+  border: 2px solid var(--error);
+}
+
+.status:empty {
+  display: none;
+}
+
+.status {
+  border-left: 4px solid var(--accent);
+  padding-left: 0.75rem;
+  margin-bottom: 1rem;
 }

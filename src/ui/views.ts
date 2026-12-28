@@ -1,0 +1,317 @@
+import { browser } from 'wxt/browser';
+
+import {
+  auditName,
+  emptyDetails,
+  makeSelection,
+  newAudit,
+  normalizeBaseUrl,
+  originPatterns,
+  touched,
+} from '../audit/audit.ts';
+import type { Audit } from '../audit/types.ts';
+import { grantedPatterns, removePatterns, requestPatterns } from '../permissions.ts';
+import { SCANNER_VERSION, profile } from '../scanner.ts';
+import { deleteAudit, getAudit, listAudits, saveAudit } from '../storage/db.ts';
+import type { App, Render, View } from './app.ts';
+import { detailsForm } from './details-form.ts';
+import type { DetailsValues } from './details-form.ts';
+import { formatTime, h, record } from './dom.ts';
+
+export const render: Render = async (app, view) => {
+  switch (view.name) {
+    case 'list':
+      return listView(app);
+    case 'new':
+      return newView(app);
+    case 'audit':
+      return auditView(app, view);
+  }
+};
+
+async function listView(app: App): Promise<Node[]> {
+  const audits = await listAudits(app.db);
+  return [
+    h('h1', {}, 'Acessivo Audit'),
+    h(
+      'p',
+      {},
+      h('button', { type: 'button', onclick: () => void app.show({ name: 'new' }) }, 'New audit'),
+    ),
+    h('h2', {}, 'Audits'),
+    audits.length === 0
+      ? h('p', {}, 'No audits yet. Start one with "New audit".')
+      : h(
+          'ul',
+          { class: 'audits' },
+          audits.map((a) =>
+            h(
+              'li',
+              {},
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'link',
+                  onclick: () => void app.show({ name: 'audit', id: a.id }),
+                },
+                auditName(a),
+              ),
+              h(
+                'ul',
+                {},
+                record('Changed', formatTime(a.updatedAt)),
+                record('Pages', String(a.pages.length)),
+              ),
+            ),
+          ),
+        ),
+    h(
+      'p',
+      { id: 'version', class: 'hint' },
+      `Version: ${browser.runtime.getManifest().version}, with Acessivo Scanner ${SCANNER_VERSION}`,
+    ),
+  ];
+}
+
+/** The http or https address of the tab in front of the auditor, when the browser gives it. */
+async function currentTabUrl(): Promise<string | undefined> {
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    return tab?.url ? normalizeBaseUrl(new URL(tab.url).origin) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function newView(app: App): Promise<Node[]> {
+  const url = await currentTabUrl();
+  const details = { ...emptyDetails(), baseUrls: url ? [url] : [] };
+  const form = detailsForm({
+    initial: { details, selection: makeSelection({ profiles: [] }) },
+    submitLabel: 'Start audit',
+    onCancel: () => void app.show({ name: 'list' }),
+    onSubmit: (values) => {
+      const audit = newAudit(values);
+      // Asked for first, while the browser still counts this as the
+      // auditor's own action.
+      const asked = requestPatterns(originPatterns(audit));
+      void (async () => {
+        await saveAudit(app.db, audit);
+        const granted = await asked.catch(() => false);
+        await app.show({ name: 'audit', id: audit.id });
+        app.announce(
+          granted
+            ? 'Audit started.'
+            : 'Audit started without access to its sites. Grant access before checking pages.',
+        );
+      })();
+    },
+  });
+  return [
+    h('h1', {}, 'New audit'),
+    h(
+      'p',
+      {},
+      'The audit starts from the sites you name here. You can change these details at any time.',
+    ),
+    form,
+  ];
+}
+
+function selectionText(audit: Audit): string {
+  const { profiles, wcagVersion, level, bestPractices } = audit.selection;
+  const names = profiles.map((id) => profile(id)?.name ?? id);
+  const wcag = `WCAG ${wcagVersion} ${level}`;
+  const base = names.length > 0 ? `${names.join(', ')} (${wcag})` : wcag;
+  return bestPractices ? `${base}, with best practices` : base;
+}
+
+async function auditView(app: App, view: Extract<View, { name: 'audit' }>): Promise<Node[]> {
+  const audit = await getAudit(app.db, view.id);
+  if (!audit) {
+    return [
+      h('h1', {}, 'Audit not found'),
+      h('p', {}, 'It may have been deleted.'),
+      h(
+        'p',
+        {},
+        h(
+          'button',
+          { type: 'button', onclick: () => void app.show({ name: 'list' }) },
+          'All audits',
+        ),
+      ),
+    ];
+  }
+  const save = async (changed: Audit, message: string, focus?: string) => {
+    await saveAudit(app.db, touched(changed));
+    await app.show({ name: 'audit', id: changed.id, ...(focus ? { focus } : {}) });
+    app.announce(message);
+  };
+  return [
+    h(
+      'p',
+      {},
+      h('button', { type: 'button', onclick: () => void app.show({ name: 'list' }) }, 'All audits'),
+    ),
+    h('h1', {}, auditName(audit)),
+    await accessSection(app, audit),
+    detailsSection(audit, save),
+    deleteSection(app, audit),
+  ];
+}
+
+async function accessSection(app: App, audit: Audit): Promise<HTMLElement> {
+  const patterns = originPatterns(audit);
+  const granted = await grantedPatterns(patterns);
+  const missing = patterns.filter((p) => !granted.has(p));
+  const refresh = (message: string) => async () => {
+    await app.show({ name: 'audit', id: audit.id, focus: 'access' });
+    app.announce(message);
+  };
+  return h(
+    'section',
+    { 'aria-labelledby': 'access' },
+    h('h2', { id: 'access' }, 'Access to the sites'),
+    h(
+      'p',
+      {},
+      'The extension reads pages only on the sites of this audit, and only after you grant access.',
+    ),
+    h(
+      'ul',
+      {},
+      patterns.map((p) => record(p, granted.has(p) ? 'access granted' : 'no access')),
+    ),
+    h(
+      'p',
+      { class: 'actions' },
+      missing.length > 0
+        ? h(
+            'button',
+            {
+              type: 'button',
+              onclick: () => {
+                void requestPatterns(missing)
+                  .catch(() => false)
+                  .then((ok) => refresh(ok ? 'Access granted.' : 'Access was not granted.')());
+              },
+            },
+            'Grant access',
+          )
+        : null,
+      granted.size > 0
+        ? h(
+            'button',
+            {
+              type: 'button',
+              onclick: () => {
+                void removePatterns([...granted])
+                  .catch(() => false)
+                  .then((ok) => refresh(ok ? 'Access removed.' : 'Access could not be removed.')());
+              },
+            },
+            'Remove access',
+          )
+        : null,
+    ),
+  );
+}
+
+function detailsSection(
+  audit: Audit,
+  save: (changed: Audit, message: string, focus?: string) => Promise<void>,
+): HTMLElement {
+  const d = audit.details;
+  const section = h('section', { 'aria-labelledby': 'details' });
+  const show = () => {
+    section.replaceChildren(
+      h('h2', { id: 'details' }, 'Details'),
+      h(
+        'ul',
+        {},
+        record('Site name', d.siteName || 'not given'),
+        record('Base URLs', d.baseUrls.join(', ')),
+        record('Audited against', selectionText(audit)),
+        record('Auditor', d.auditor || 'not given'),
+        record('Date', d.date || 'not given'),
+        record('Test environment', d.environment || 'not given'),
+        record('In scope', d.inScope || 'not given'),
+        record('Out of scope', d.outOfScope || 'not given'),
+        record('Includes personal data', d.personalData ? 'yes' : 'no'),
+      ),
+      h('p', {}, h('button', { type: 'button', onclick: edit }, 'Edit details')),
+    );
+  };
+  const edit = () => {
+    const form = detailsForm({
+      initial: { details: d, selection: audit.selection },
+      submitLabel: 'Save details',
+      onCancel: () => {
+        show();
+        (section.querySelector('h2') as HTMLElement).focus();
+      },
+      onSubmit: (values: DetailsValues) => {
+        const changed = { ...audit, ...values };
+        // New sites need access too; asked for while this is still the
+        // auditor's own action.
+        const added = originPatterns(changed).filter((p) => !originPatterns(audit).includes(p));
+        const asked = requestPatterns(added).catch(() => false);
+        void asked.then(() => save(changed, 'Details saved.', 'details'));
+      },
+    });
+    section.replaceChildren(h('h2', { id: 'details', tabindex: -1 }, 'Edit details'), form);
+    (section.querySelector('h2') as HTMLElement).focus();
+  };
+  show();
+  return section;
+}
+
+function deleteSection(app: App, audit: Audit): HTMLElement {
+  const dialog = h(
+    'dialog',
+    { 'aria-labelledby': 'delete-title' },
+    h('h2', { id: 'delete-title' }, `Delete ${auditName(audit)}?`),
+    h(
+      'p',
+      {},
+      'The audit and all its screenshots are deleted from this browser. Files you exported are not.',
+    ),
+    h(
+      'form',
+      { method: 'dialog', class: 'actions' },
+      h('button', { value: 'delete' }, 'Delete audit'),
+      h('button', { value: 'cancel', autofocus: true }, 'Keep it'),
+    ),
+  );
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue !== 'delete') return;
+    void (async () => {
+      await deleteAudit(app.db, audit.id);
+      await app.show({ name: 'list' });
+      app.announce('Audit deleted.');
+    })();
+  });
+  return h(
+    'section',
+    { 'aria-labelledby': 'delete' },
+    h('h2', { id: 'delete' }, 'Delete'),
+    h(
+      'p',
+      {},
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            dialog.returnValue = '';
+            dialog.showModal();
+          },
+        },
+        'Delete audit',
+      ),
+    ),
+    dialog,
+  );
+}
