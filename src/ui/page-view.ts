@@ -11,7 +11,7 @@ import { addRun, deleteRun, pageIssues, stateTitle } from '../audit/runs.ts';
 import type { Audit, AuditPage, PageRun } from '../audit/types.ts';
 import { highlight } from '../checks/picker.ts';
 import { runChecks } from '../checks/run.ts';
-import { axeRulesData, criterion, criterionName } from '../scanner.ts';
+import { axeRulesData, criterion, criterionName, isInBrowserState } from '../scanner.ts';
 import type { Issue, WcagVersion } from '../scanner.ts';
 import { getAudit } from '../storage/db.ts';
 import { currentWebPage, samePage } from '../tabs.ts';
@@ -19,7 +19,9 @@ import type { App, View } from './app.ts';
 import { confirmDialog, formatTime, h, hidden, record, replace, uid } from './dom.ts';
 import { showErrors } from './details-form.ts';
 import { checklistSection } from './checklist.ts';
+import { evidenceImage } from './evidence.ts';
 import { saveAndShow } from './pages.ts';
+import { scanLinkSection } from './scan-link.ts';
 
 type PageViewState = Extract<View, { name: 'page' }>;
 
@@ -68,6 +70,7 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
       ),
       record('In the sample', page.inSample ? 'yes' : 'no, results kept'),
     ),
+    ...[scanLinkSection(app, audit, page)].filter((n) => n !== null),
     checksSection(app, audit, page),
     resultsSection(ctx, issues),
     findingsSection(ctx),
@@ -243,15 +246,33 @@ function criteriaText(ids: string[], version: WcagVersion): string {
     .join(', ');
 }
 
-/** Where an issue was found, by the auditor's names for the set-ups. */
+/**
+ * Where an issue was found: in the scan, by the scanner's states, and in
+ * the browser, by the auditor's names for the set-ups.
+ */
 function statesText(issue: Issue): string {
-  return issue.states
-    .map((st) =>
+  const scanned = issue.states.filter((st) => !isInBrowserState(st));
+  const browser = issue.states.filter((st) => isInBrowserState(st));
+  return [
+    scanned.length > 0 ? `the scan (${scanned.join(', ')})` : '',
+    ...browser.map((st) =>
       st === 'in-browser'
         ? 'the page as it loaded'
         : st.replace(/^in-browser-/, '').replace(/-/g, ' '),
-    )
+    ),
+  ]
+    .filter(Boolean)
     .join(', ');
+}
+
+/** A screenshot from the scan, by its path in the output folder, when it was imported. */
+function scanScreenshot(
+  ctx: ResultContext,
+  path: string | undefined,
+  alt: string,
+): HTMLImageElement | null {
+  const id = path ? ctx.audit.scan?.evidence[path] : undefined;
+  return id ? evidenceImage(ctx.app, id, alt) : null;
 }
 
 interface ResultContext {
@@ -428,6 +449,12 @@ function issueItem(ctx: ResultContext, issue: Issue): HTMLLIElement {
         : null,
       record('Impact', issue.impact ?? 'not given'),
       record('Found in', statesText(issue)),
+      issue.pages
+        ? record(
+            'Site-wide',
+            `the scan found the same elements on ${String(issue.pages.length)} pages, such as a header or footer`,
+          )
+        : null,
     ),
     h(
       'details',
@@ -451,6 +478,7 @@ function issueItem(ctx: ResultContext, issue: Issue): HTMLLIElement {
               record('What to fix', n.summary),
             ),
             h('pre', {}, h('code', {}, n.html)),
+            scanScreenshot(ctx, n.screenshot, `The element in the scan: ${n.selector}`),
             h(
               'p',
               {},

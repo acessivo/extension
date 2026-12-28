@@ -1,0 +1,1231 @@
+{
+  "schemaVersion": "1.0.0",
+  "tool": {
+    "name": "@acessivo/scanner",
+    "version": "1.0.0",
+    "homepage": "https://acessivo.com",
+    "repository": "https://github.com/acessivo/scanner"
+  },
+  "engines": [
+    {
+      "name": "axe-core",
+      "version": "4.14.1",
+      "rulesRun": 64
+    },
+    {
+      "name": "acessivo-scanner",
+      "version": "1.0.0",
+      "rulesRun": 18
+    }
+  ],
+  "browser": {
+    "name": "Chromium",
+    "channel": "chromium",
+    "version": "161.0.8219.4",
+    "headless": true,
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36 AcessivoScanner/1.0.0 (+https://github.com/acessivo/scanner)",
+    "stealth": false,
+    "plugins": []
+  },
+  "settings": {
+    "profiles": [
+      "wcag22-aa"
+    ],
+    "wcagVersion": "2.2",
+    "level": "AA",
+    "bestPractices": false,
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36 AcessivoScanner/1.0.0 (+https://github.com/acessivo/scanner)",
+    "locale": "en-GB",
+    "timezone": "Europe/London",
+    "scroll": true,
+    "engines": [
+      "axe"
+    ],
+    "consent": {
+      "mode": "reject",
+      "dismiss": []
+    },
+    "states": [
+      {
+        "name": "desktop",
+        "viewport": {
+          "width": 1366,
+          "height": 768
+        },
+        "screen": {
+          "width": 1366,
+          "height": 768
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": false,
+        "hasTouch": false,
+        "colorScheme": "light",
+        "reducedMotion": "no-preference",
+        "forcedColors": "none",
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36 AcessivoScanner/1.0.0 (+https://github.com/acessivo/scanner)"
+      }
+    ],
+    "timeoutMs": 30000,
+    "waitAfterLoadMs": 500,
+    "delayMs": 0,
+    "concurrency": 2,
+    "maxScreenshotsPerIssue": 10
+  },
+  "discovery": {
+    "mode": "crawl",
+    "startUrls": [
+      "http://127.0.0.1:4174/"
+    ],
+    "maxPages": 10,
+    "depth": 3,
+    "include": [],
+    "exclude": [],
+    "robots": "respected",
+    "robotsFiles": [
+      {
+        "origin": "http://127.0.0.1:4174",
+        "status": "missing"
+      }
+    ],
+    "sitemaps": [],
+    "pagesFetched": 3,
+    "pagesFound": 3,
+    "seed": 241398138,
+    "templates": [
+      {
+        "label": "layout with main, h1, form",
+        "pages": 2,
+        "sampled": "http://127.0.0.1:4174/sign-in"
+      },
+      {
+        "label": "layout with header, nav, main, h1",
+        "pages": 1,
+        "sampled": "http://127.0.0.1:4174/"
+      }
+    ],
+    "skipped": [],
+    "skippedTotal": 0
+  },
+  "consent": [
+    {
+      "state": "desktop",
+      "page": 1,
+      "found": false,
+      "dismissedBy": "none",
+      "popups": []
+    }
+  ],
+  "startedAt": "2026-12-28T17:01:09.295Z",
+  "finishedAt": "2026-12-28T17:01:17.984Z",
+  "disclaimer": "This is an automated accessibility scan, not an audit. Automated tools find only some accessibility issues, so this report does not show that the site conforms to WCAG or complies with any standard or law. It lists what automation found, what needs a person to review, and which success criteria automation did not test at all; a manual audit is needed to cover the rest. Nothing in it is legal advice.",
+  "pages": [
+    {
+      "number": 1,
+      "url": "http://127.0.0.1:4174/",
+      "reasons": [
+        "start page",
+        "home page"
+      ],
+      "finalUrl": "http://127.0.0.1:4174/",
+      "httpStatus": 200,
+      "title": "Fixture Shop",
+      "status": "scanned",
+      "states": [
+        {
+          "state": "desktop",
+          "status": "scanned",
+          "finalUrl": "http://127.0.0.1:4174/",
+          "httpStatus": 200,
+          "title": "Fixture Shop",
+          "screenshot": "evidence/page-01-desktop.png",
+          "focusOrder": {
+            "stops": 3,
+            "complete": true,
+            "screenshot": "evidence/page-01-desktop-focus-order.png",
+            "sequence": [
+              {
+                "selector": "html > body > header > nav > ul > li:nth-of-type(1) > a",
+                "label": "home"
+              },
+              {
+                "selector": "html > body > header > nav > ul > li:nth-of-type(2) > a",
+                "label": "sign in"
+              },
+              {
+                "selector": "html > body > header > nav > ul > li:nth-of-type(3) > a",
+                "label": "your account"
+              }
+            ]
+          },
+          "inventory": {
+            "pageLang": "en",
+            "images": [
+              {
+                "selector": "html > body > main > img",
+                "tag": "img",
+                "src": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+                "alt": null,
+                "name": "",
+                "decorative": false,
+                "width": 200,
+                "height": 100,
+                "inLink": false
+              }
+            ],
+            "media": [],
+            "headings": [
+              {
+                "selector": "html > body > main > h1",
+                "level": 1,
+                "text": "Fixture Shop"
+              }
+            ],
+            "landmarks": [
+              {
+                "selector": "html > body > header",
+                "role": "banner",
+                "name": ""
+              },
+              {
+                "selector": "html > body > header > nav",
+                "role": "navigation",
+                "name": "Main"
+              },
+              {
+                "selector": "html > body > main",
+                "role": "main",
+                "name": ""
+              }
+            ],
+            "links": [
+              {
+                "selector": "html > body > header > nav > ul > li:nth-of-type(1) > a",
+                "name": "Home",
+                "href": "http://127.0.0.1:4174/",
+                "newWindow": false
+              },
+              {
+                "selector": "html > body > header > nav > ul > li:nth-of-type(2) > a",
+                "name": "Sign in",
+                "href": "http://127.0.0.1:4174/sign-in",
+                "newWindow": false
+              },
+              {
+                "selector": "html > body > header > nav > ul > li:nth-of-type(3) > a",
+                "name": "Your account",
+                "href": "http://127.0.0.1:4174/account",
+                "newWindow": false
+              }
+            ],
+            "controls": [],
+            "forms": [],
+            "dynamic": [],
+            "pointer": [],
+            "timing": [],
+            "hover": [],
+            "documents": [],
+            "tables": [],
+            "language": [],
+            "counts": {
+              "images": 1,
+              "media": 0,
+              "headings": 1,
+              "landmarks": 3,
+              "links": 3,
+              "controls": 0,
+              "forms": 0,
+              "dynamic": 0,
+              "pointer": 0,
+              "timing": 0,
+              "hover": 0,
+              "documents": 0,
+              "tables": 0,
+              "language": 0
+            }
+          },
+          "scannedAt": "2026-12-28T17:01:09.709Z",
+          "failures": 1,
+          "needsReview": 0
+        }
+      ],
+      "failures": 1,
+      "needsReview": 0
+    },
+    {
+      "number": 2,
+      "url": "http://127.0.0.1:4174/sign-in",
+      "reasons": [
+        "sign-in page",
+        "linked from the navigation",
+        "one page of the layout with main, h1, form (2 pages found)"
+      ],
+      "finalUrl": "http://127.0.0.1:4174/sign-in",
+      "httpStatus": 200,
+      "title": "Sign in - Fixture Shop",
+      "status": "scanned",
+      "states": [
+        {
+          "state": "desktop",
+          "status": "scanned",
+          "finalUrl": "http://127.0.0.1:4174/sign-in",
+          "httpStatus": 200,
+          "title": "Sign in - Fixture Shop",
+          "screenshot": "evidence/page-02-desktop.png",
+          "focusOrder": {
+            "stops": 3,
+            "complete": true,
+            "screenshot": "evidence/page-02-desktop-focus-order.png",
+            "sequence": [
+              {
+                "selector": "#username",
+                "label": "input"
+              },
+              {
+                "selector": "#password",
+                "label": "input"
+              },
+              {
+                "selector": "html > body > main > form > p:nth-of-type(3) > button",
+                "label": "sign in"
+              }
+            ]
+          },
+          "inventory": {
+            "pageLang": "en",
+            "images": [],
+            "media": [],
+            "headings": [
+              {
+                "selector": "html > body > main > h1",
+                "level": 1,
+                "text": "Sign in"
+              }
+            ],
+            "landmarks": [
+              {
+                "selector": "html > body > main",
+                "role": "main",
+                "name": ""
+              }
+            ],
+            "links": [],
+            "controls": [
+              {
+                "selector": "html > body > main > form > p:nth-of-type(3) > button",
+                "role": "button",
+                "name": "Sign in",
+                "visibleText": "Sign in"
+              }
+            ],
+            "forms": [
+              {
+                "selector": "#username",
+                "type": "text",
+                "label": "User name",
+                "hasLabelElement": true,
+                "required": true,
+                "autocomplete": "username"
+              },
+              {
+                "selector": "#password",
+                "type": "password",
+                "label": "Password",
+                "hasLabelElement": true,
+                "required": true,
+                "autocomplete": "current-password"
+              }
+            ],
+            "dynamic": [],
+            "pointer": [],
+            "timing": [],
+            "hover": [],
+            "documents": [],
+            "tables": [],
+            "language": [],
+            "counts": {
+              "images": 0,
+              "media": 0,
+              "headings": 1,
+              "landmarks": 1,
+              "links": 0,
+              "controls": 1,
+              "forms": 2,
+              "dynamic": 0,
+              "pointer": 0,
+              "timing": 0,
+              "hover": 0,
+              "documents": 0,
+              "tables": 0,
+              "language": 0
+            }
+          },
+          "scannedAt": "2026-12-28T17:01:11.476Z",
+          "failures": 0,
+          "needsReview": 1
+        }
+      ],
+      "failures": 0,
+      "needsReview": 1
+    },
+    {
+      "number": 3,
+      "url": "http://127.0.0.1:4174/sign-in?next=%2Faccount",
+      "reasons": [
+        "linked from the navigation"
+      ],
+      "finalUrl": "http://127.0.0.1:4174/sign-in?next=%2Faccount",
+      "httpStatus": 200,
+      "title": "Sign in - Fixture Shop",
+      "status": "scanned",
+      "states": [
+        {
+          "state": "desktop",
+          "status": "scanned",
+          "finalUrl": "http://127.0.0.1:4174/sign-in?next=%2Faccount",
+          "httpStatus": 200,
+          "title": "Sign in - Fixture Shop",
+          "screenshot": "evidence/page-03-desktop.png",
+          "focusOrder": {
+            "stops": 3,
+            "complete": true,
+            "screenshot": "evidence/page-03-desktop-focus-order.png",
+            "sequence": [
+              {
+                "selector": "#username",
+                "label": "input"
+              },
+              {
+                "selector": "#password",
+                "label": "input"
+              },
+              {
+                "selector": "html > body > main > form > p:nth-of-type(3) > button",
+                "label": "sign in"
+              }
+            ]
+          },
+          "inventory": {
+            "pageLang": "en",
+            "images": [],
+            "media": [],
+            "headings": [
+              {
+                "selector": "html > body > main > h1",
+                "level": 1,
+                "text": "Sign in"
+              }
+            ],
+            "landmarks": [
+              {
+                "selector": "html > body > main",
+                "role": "main",
+                "name": ""
+              }
+            ],
+            "links": [],
+            "controls": [
+              {
+                "selector": "html > body > main > form > p:nth-of-type(3) > button",
+                "role": "button",
+                "name": "Sign in",
+                "visibleText": "Sign in"
+              }
+            ],
+            "forms": [
+              {
+                "selector": "#username",
+                "type": "text",
+                "label": "User name",
+                "hasLabelElement": true,
+                "required": true,
+                "autocomplete": "username"
+              },
+              {
+                "selector": "#password",
+                "type": "password",
+                "label": "Password",
+                "hasLabelElement": true,
+                "required": true,
+                "autocomplete": "current-password"
+              }
+            ],
+            "dynamic": [],
+            "pointer": [],
+            "timing": [],
+            "hover": [],
+            "documents": [],
+            "tables": [],
+            "language": [],
+            "counts": {
+              "images": 0,
+              "media": 0,
+              "headings": 1,
+              "landmarks": 1,
+              "links": 0,
+              "controls": 1,
+              "forms": 2,
+              "dynamic": 0,
+              "pointer": 0,
+              "timing": 0,
+              "hover": 0,
+              "documents": 0,
+              "tables": 0,
+              "language": 0
+            }
+          },
+          "scannedAt": "2026-12-28T17:01:14.746Z",
+          "failures": 0,
+          "needsReview": 1
+        }
+      ],
+      "failures": 0,
+      "needsReview": 1
+    }
+  ],
+  "issues": [
+    {
+      "id": 1,
+      "engine": "acessivo-scanner",
+      "ruleId": "page-title-duplicate",
+      "outcome": "needs-review",
+      "impact": "moderate",
+      "criteria": [
+        "2.4.2"
+      ],
+      "bestPractice": false,
+      "description": "Reports pages of the sample that share the same title.",
+      "help": "Check that pages with different content have different titles",
+      "helpUrl": "https://github.com/acessivo/scanner/blob/main/docs/checks.md#page-title-duplicate",
+      "nodes": [
+        {
+          "selector": "title",
+          "html": "<title>Sign in - Fixture Shop</title>",
+          "summary": "2 pages of the sample have the title \"Sign in - Fixture Shop\", so it does not tell them apart.",
+          "states": [
+            "desktop"
+          ],
+          "fingerprint": "af50985de3a21677",
+          "pages": [
+            2,
+            3
+          ]
+        }
+      ],
+      "states": [
+        "desktop"
+      ],
+      "page": 2,
+      "pageUrl": "http://127.0.0.1:4174/sign-in",
+      "fingerprint": "5f519a169cfa70da",
+      "pages": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": 2,
+      "engine": "axe-core",
+      "ruleId": "image-alt",
+      "outcome": "fail",
+      "impact": "critical",
+      "criteria": [
+        "1.1.1"
+      ],
+      "bestPractice": false,
+      "description": "Ensure <img> elements have alternative text or a role of none or presentation",
+      "help": "Images must have alternative text",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/image-alt",
+      "nodes": [
+        {
+          "selector": "img",
+          "xpath": "/html/body/main/img",
+          "html": "<img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" width=\"200\" height=\"100\">",
+          "summary": "Fix any of the following:\n  Element does not have an alt attribute\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\"",
+          "screenshot": "evidence/page-01-desktop-image-alt-1.png",
+          "states": [
+            "desktop"
+          ],
+          "fingerprint": "fcf9d2351e2bd93e"
+        }
+      ],
+      "states": [
+        "desktop"
+      ],
+      "page": 1,
+      "pageUrl": "http://127.0.0.1:4174/",
+      "fingerprint": "5a6a7501b5f650bd"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "1.1.1",
+      "name": "Non-text Content",
+      "level": "A",
+      "status": "fail",
+      "failures": 1,
+      "needsReview": 0,
+      "rules": [
+        "image-alt"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"
+    },
+    {
+      "id": "1.2.1",
+      "name": "Audio-only and Video-only (Prerecorded)",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/audio-only-and-video-only-prerecorded.html"
+    },
+    {
+      "id": "1.2.2",
+      "name": "Captions (Prerecorded)",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html"
+    },
+    {
+      "id": "1.2.3",
+      "name": "Audio Description or Media Alternative (Prerecorded)",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/audio-description-or-media-alternative-prerecorded.html"
+    },
+    {
+      "id": "1.2.4",
+      "name": "Captions (Live)",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/captions-live.html"
+    },
+    {
+      "id": "1.2.5",
+      "name": "Audio Description (Prerecorded)",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/audio-description-prerecorded.html"
+    },
+    {
+      "id": "1.3.1",
+      "name": "Info and Relationships",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "aria-hidden-body",
+        "list",
+        "listitem"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html"
+    },
+    {
+      "id": "1.3.2",
+      "name": "Meaningful Sequence",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html"
+    },
+    {
+      "id": "1.3.3",
+      "name": "Sensory Characteristics",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/sensory-characteristics.html"
+    },
+    {
+      "id": "1.3.4",
+      "name": "Orientation",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/orientation.html"
+    },
+    {
+      "id": "1.3.5",
+      "name": "Identify Input Purpose",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "autocomplete-valid"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html"
+    },
+    {
+      "id": "1.4.1",
+      "name": "Use of Color",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html"
+    },
+    {
+      "id": "1.4.2",
+      "name": "Audio Control",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "autoplay-audio"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html"
+    },
+    {
+      "id": "1.4.3",
+      "name": "Contrast (Minimum)",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "color-contrast"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+    },
+    {
+      "id": "1.4.4",
+      "name": "Resize Text",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "meta-viewport",
+        "resize-text-clipped"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+    },
+    {
+      "id": "1.4.5",
+      "name": "Images of Text",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/images-of-text.html"
+    },
+    {
+      "id": "1.4.10",
+      "name": "Reflow",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "reflow-clipped",
+        "reflow-scroll"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+    },
+    {
+      "id": "1.4.11",
+      "name": "Non-text Contrast",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html"
+    },
+    {
+      "id": "1.4.12",
+      "name": "Text Spacing",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "text-spacing-clipped"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html"
+    },
+    {
+      "id": "1.4.13",
+      "name": "Content on Hover or Focus",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html"
+    },
+    {
+      "id": "2.1.1",
+      "name": "Keyboard",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "pointer-only"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
+    },
+    {
+      "id": "2.1.2",
+      "name": "No Keyboard Trap",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "keyboard-trap"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html"
+    },
+    {
+      "id": "2.1.4",
+      "name": "Character Key Shortcuts",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html"
+    },
+    {
+      "id": "2.2.1",
+      "name": "Timing Adjustable",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html"
+    },
+    {
+      "id": "2.2.2",
+      "name": "Pause, Stop, Hide",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "moving-content"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html"
+    },
+    {
+      "id": "2.3.1",
+      "name": "Three Flashes or Below Threshold",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html"
+    },
+    {
+      "id": "2.4.1",
+      "name": "Bypass Blocks",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "bypass",
+        "skip-link-target"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+    },
+    {
+      "id": "2.4.2",
+      "name": "Page Titled",
+      "level": "A",
+      "status": "needs-review",
+      "failures": 0,
+      "needsReview": 1,
+      "rules": [
+        "document-title",
+        "page-title-duplicate",
+        "page-title-generic"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html"
+    },
+    {
+      "id": "2.4.3",
+      "name": "Focus Order",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "focus-hidden-element"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html"
+    },
+    {
+      "id": "2.4.4",
+      "name": "Link Purpose (In Context)",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "link-name"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"
+    },
+    {
+      "id": "2.4.5",
+      "name": "Multiple Ways",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/multiple-ways.html"
+    },
+    {
+      "id": "2.4.6",
+      "name": "Headings and Labels",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html"
+    },
+    {
+      "id": "2.4.7",
+      "name": "Focus Visible",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "focus-hidden-element",
+        "focus-not-visible"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
+    },
+    {
+      "id": "2.4.11",
+      "name": "Focus Not Obscured (Minimum)",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "focus-obscured"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html"
+    },
+    {
+      "id": "2.5.1",
+      "name": "Pointer Gestures",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html"
+    },
+    {
+      "id": "2.5.2",
+      "name": "Pointer Cancellation",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation.html"
+    },
+    {
+      "id": "2.5.3",
+      "name": "Label in Name",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html"
+    },
+    {
+      "id": "2.5.4",
+      "name": "Motion Actuation",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/motion-actuation.html"
+    },
+    {
+      "id": "2.5.7",
+      "name": "Dragging Movements",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html"
+    },
+    {
+      "id": "2.5.8",
+      "name": "Target Size (Minimum)",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "target-size"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+    },
+    {
+      "id": "3.1.1",
+      "name": "Language of Page",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "html-has-lang",
+        "html-lang-valid",
+        "page-language-mismatch"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html"
+    },
+    {
+      "id": "3.1.2",
+      "name": "Language of Parts",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "language-of-parts"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html"
+    },
+    {
+      "id": "3.2.1",
+      "name": "On Focus",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html"
+    },
+    {
+      "id": "3.2.2",
+      "name": "On Input",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/on-input.html"
+    },
+    {
+      "id": "3.2.3",
+      "name": "Consistent Navigation",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "consistent-navigation"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html"
+    },
+    {
+      "id": "3.2.4",
+      "name": "Consistent Identification",
+      "level": "AA",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "consistent-identification"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-identification.html"
+    },
+    {
+      "id": "3.2.6",
+      "name": "Consistent Help",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/consistent-help.html"
+    },
+    {
+      "id": "3.3.1",
+      "name": "Error Identification",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html"
+    },
+    {
+      "id": "3.3.2",
+      "name": "Labels or Instructions",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "form-field-multiple-labels"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+    },
+    {
+      "id": "3.3.3",
+      "name": "Error Suggestion",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/error-suggestion.html"
+    },
+    {
+      "id": "3.3.4",
+      "name": "Error Prevention (Legal, Financial, Data)",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html"
+    },
+    {
+      "id": "3.3.7",
+      "name": "Redundant Entry",
+      "level": "A",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html"
+    },
+    {
+      "id": "3.3.8",
+      "name": "Accessible Authentication (Minimum)",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html"
+    },
+    {
+      "id": "4.1.2",
+      "name": "Name, Role, Value",
+      "level": "A",
+      "status": "no-failures-found",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [
+        "aria-allowed-attr",
+        "aria-conditional-attr",
+        "aria-hidden-body",
+        "aria-prohibited-attr",
+        "aria-valid-attr",
+        "aria-valid-attr-value",
+        "button-name",
+        "duplicate-id-aria",
+        "label",
+        "link-name",
+        "nested-interactive"
+      ],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+    },
+    {
+      "id": "4.1.3",
+      "name": "Status Messages",
+      "level": "AA",
+      "status": "not-tested",
+      "failures": 0,
+      "needsReview": 0,
+      "rules": [],
+      "understanding": "https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html"
+    }
+  ],
+  "standards": [],
+  "statement": {
+    "required": false,
+    "pages": [],
+    "links": [],
+    "linkedFromHome": false,
+    "pagesWithoutLink": [
+      1,
+      2,
+      3
+    ],
+    "notes": [
+      "No accessibility statement was found: no page in the sample looks like one, and no scanned page links to one."
+    ]
+  },
+  "summary": {
+    "pagesRequested": 3,
+    "pagesScanned": 3,
+    "pagesFailed": 0,
+    "pagesBlocked": 0,
+    "pagesGated": 0,
+    "pagesCovered": 0,
+    "statesFailed": 0,
+    "failures": {
+      "critical": 1,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0,
+      "unknown": 0,
+      "total": 1,
+      "elements": 1
+    },
+    "needsReview": {
+      "total": 1,
+      "elements": 1
+    },
+    "bestPractices": {
+      "total": 0,
+      "elements": 0
+    },
+    "criteria": {
+      "fail": 1,
+      "needs-review": 1,
+      "no-failures-found": 22,
+      "not-tested": 31,
+      "satisfied-by-errata": 0
+    }
+  }
+}

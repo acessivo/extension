@@ -57,7 +57,7 @@ const issue: Issue = {
 describe('findings', () => {
   it('are pre-filled from an automated result, with values redacted', () => {
     const a = audit();
-    const f = findingFromIssue(issue, a.pages[0]!, new Date('2026-12-28T00:00:00Z'));
+    const f = findingFromIssue(issue, a.pages[0]!, { now: new Date('2026-12-28T00:00:00Z') });
     expect(f).toMatchObject({
       criteria: ['1.3.1', '4.1.2'],
       pageIds: ['p1'],

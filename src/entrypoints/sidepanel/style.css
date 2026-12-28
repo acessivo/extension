@@ -206,3 +206,11 @@ dialog.redact {
   height: auto;
   border: 1px solid var(--muted);
 }
+
+img.evidence {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--muted);
+  margin-bottom: 0.5rem;
+}

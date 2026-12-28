@@ -191,6 +191,16 @@ export function asCopy(
         el.screenshot ? { ...el, screenshot: swap(el.screenshot) } : el,
       ),
     })),
+    ...(imported.audit.scan
+      ? {
+          scan: {
+            ...imported.audit.scan,
+            evidence: Object.fromEntries(
+              Object.entries(imported.audit.scan.evidence).map(([path, id]) => [path, swap(id)]),
+            ),
+          },
+        }
+      : {}),
   };
   return { audit, evidence: imported.evidence.map((e) => ({ ...e, id: swap(e.id) })) };
 }

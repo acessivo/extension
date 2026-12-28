@@ -4,6 +4,7 @@ import type {
   InBrowserStateName,
   PageInventory,
   PageIssue,
+  ScanResults,
   StateInfo,
   WcagLevel,
   WcagVersion,
@@ -112,6 +113,28 @@ export interface AuditPage {
   runs: PageRun[];
   /** By success criterion number. */
   results: Record<string, CriterionRecord>;
+  /**
+   * The number of the scanned page this page is, in the audit's scan. Its
+   * URL may differ from the scanned one, for a signed-in user; automated
+   * results are then fingerprinted with the scanned URL, so the scan's and
+   * the browser's match.
+   */
+  scanPage?: number;
+}
+
+/**
+ * A scan by @acessivo/scanner the audit started from (EXTENSION.md
+ * section 5, step 1): its results.json as the scanner wrote it, which
+ * holds the sample, the automated results and the page inventories, and its
+ * screenshots, stored as evidence.
+ */
+export interface AuditScan {
+  results: ScanResults;
+  /** The folder or zip file it was read from. */
+  source: string;
+  importedAt: string;
+  /** Evidence ids of the scan's screenshots, by their path in the output folder. */
+  evidence: Record<string, string>;
 }
 
 /** An element a finding is about, as picked on the page. */
@@ -176,6 +199,7 @@ export interface Audit {
   pages: AuditPage[];
   findings: Finding[];
   reviews: Review[];
+  scan?: AuditScan;
 }
 
 /** A screenshot or other file kept with an audit, stored apart from it. */
