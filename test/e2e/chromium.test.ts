@@ -356,3 +356,60 @@ describe('automated checks in the page', () => {
     await site.close();
   });
 });
+
+describe('the checklist', () => {
+  it('shows what automation found per criterion and records the auditor’s results', async () => {
+    const site = await context.newPage();
+    await site.goto(`${server.url}/`);
+    const panel = await openPanel();
+    await startAudit(panel, 'Checklist test');
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await panel.getByRole('button', { name: 'Evaluate Fixture Shop' }).click();
+    await expect
+      .poll(() =>
+        panel.getByText(/^Record a result for every criterion.*Recorded: 0 of 55\.$/).count(),
+      )
+      .toBe(1);
+    // Before any run, nothing is tested by automation.
+    const summary = panel.locator('#criterion-1-1-1');
+    await expect
+      .poll(() => summary.textContent())
+      .toBe(
+        '1.1.1 Non-text Content (A). Automated: not tested by automation. Your result: not tested.',
+      );
+
+    await panel.getByRole('button', { name: 'Run automated checks on this page' }).click();
+    await expect
+      .poll(() => summary.textContent())
+      .toBe('1.1.1 Non-text Content (A). Automated: 1 failure. Your result: not tested.');
+    await expect
+      .poll(() => panel.locator('#criterion-4-1-2').textContent())
+      .toContain('Automated: no failures found, which is not a pass.');
+
+    await summary.click();
+    const item = panel.locator('li', { has: summary });
+    await expect.poll(() => item.getByText(/Review them before you record a pass/).count()).toBe(1);
+    expect(await axeFailures(panel)).toEqual([]);
+    await item.getByLabel('Fail').check();
+    await item.getByLabel('Notes').fill('The logo has no text alternative.');
+    await item.getByRole('button', { name: 'Save result for 1.1.1' }).click();
+    await expect.poll(() => panel.getByRole('status').textContent()).toBe('1.1.1: Fail saved.');
+    await expect.poll(() => summary.evaluate((el) => el === document.activeElement)).toBe(true);
+    await expect.poll(() => summary.textContent()).toContain('Your result: fail.');
+    await expect
+      .poll(() => panel.getByLabel('Notes').first().inputValue())
+      .toBe('The logo has no text alternative.');
+    await expect.poll(() => panel.getByText(/Recorded: 1 of 55\.$/).count()).toBe(1);
+
+    const name = panel.locator('#criterion-4-1-2');
+    await name.click();
+    const nameItem = panel.locator('li', { has: name });
+    await nameItem.getByLabel('Pass').check();
+    await nameItem.getByRole('button', { name: 'Save result for 4.1.2' }).click();
+    await expect.poll(() => panel.getByText(/Recorded: 2 of 55\.$/).count()).toBe(1);
+    await expect.poll(() => panel.getByText('Pass: 1', { exact: true }).count()).toBe(1);
+    await panel.close();
+    await site.close();
+  });
+});
