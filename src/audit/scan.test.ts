@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import { auditPageCriteria, auditPageIssues, scanIssuesOn } from '../scanner.ts';
 import type { ScanResults } from '../scanner.ts';
 import { addPage } from './pages.ts';
-import { automatedCriteria, pageIssues } from './runs.ts';
 import { findingFromIssue, setReview } from './findings.ts';
 import {
   auditFromScan,
@@ -13,7 +13,6 @@ import {
   linkPage,
   readScan,
   sampleReasons,
-  scanIssuesOn,
   scanRoot,
   screenshotPaths,
   setPageUrl,
@@ -136,12 +135,12 @@ describe('an audit from a scan', () => {
   it('shows the scan’s results on the linked page, and its automated status', () => {
     const audit = fromScan();
     const home = audit.pages[0]!;
-    const issues = pageIssues(audit, home);
+    const issues = auditPageIssues(audit, home);
     expect(issues.map((i) => [i.ruleId, i.states])).toEqual([['image-alt', ['desktop']]]);
     expect(issues[0]?.fingerprint).toBe(
       results.issues.find((i) => i.ruleId === 'image-alt')?.fingerprint,
     );
-    const status = new Map(automatedCriteria(audit, home).map((c) => [c.id, c.status]));
+    const status = new Map(auditPageCriteria(audit, home).map((c) => [c.id, c.status]));
     expect(status.get('1.1.1')).toBe('fail');
     // Rules the scan ran stand for the page's: not "not tested".
     expect(status.get('4.1.2')).toBe('no-failures-found');
@@ -182,7 +181,7 @@ describe('an audit from a scan', () => {
       'http://127.0.0.1:4174/?signed-in#top',
     );
     expect(moved.pages[0]?.url).toBe('http://127.0.0.1:4174/?signed-in');
-    const issues = pageIssues(moved, moved.pages[0]!);
+    const issues = auditPageIssues(moved, moved.pages[0]!);
     expect(issues).toHaveLength(1);
     expect(issues[0]?.states).toEqual(['desktop', 'in-browser']);
     expect(issues[0]?.nodes).toHaveLength(1);
@@ -201,7 +200,7 @@ describe('an audit from a scan', () => {
     let audit = linkPage(added.audit, 'p-account', 3);
     const account = audit.pages.find((p) => p.id === 'p-account')!;
     expect(account.scanPage).toBe(3);
-    expect(pageIssues(audit, account).map((i) => i.ruleId)).toEqual(['page-title-duplicate']);
+    expect(auditPageIssues(audit, account).map((i) => i.ruleId)).toEqual(['page-title-duplicate']);
     audit = setReview(audit, {
       fingerprint: 'x',
       pageId: 'p-account',
@@ -216,7 +215,7 @@ describe('an audit from a scan', () => {
     const scanned = fromScan();
     const audit = linkPage(scanned, scanned.pages[0]!.id, undefined);
     expect(audit.pages[0]).not.toHaveProperty('scanPage');
-    expect(pageIssues(audit, audit.pages[0]!)).toEqual([]);
+    expect(auditPageIssues(audit, audit.pages[0]!)).toEqual([]);
   });
 
   it('starts a finding from a site-wide result on every linked page, with the scan’s screenshots', () => {
@@ -225,12 +224,12 @@ describe('an audit from a scan', () => {
       scan: { ...fromScan().scan!, evidence: { 'evidence/page-01-desktop-image-alt-1.png': 'e1' } },
     };
     const [home, signIn, account] = audit.pages;
-    const siteWide = pageIssues(audit, signIn!)[0]!;
+    const siteWide = auditPageIssues(audit, signIn!)[0]!;
     expect(findingFromIssue(siteWide, signIn!, { audit }).pageIds).toEqual([
       signIn!.id,
       account!.id,
     ]);
-    const imageAlt = pageIssues(audit, home!)[0]!;
+    const imageAlt = auditPageIssues(audit, home!)[0]!;
     const finding = findingFromIssue(imageAlt, home!, { audit });
     expect(finding.pageIds).toEqual([home!.id]);
     expect(finding.elements[0]?.screenshot).toBe('e1');

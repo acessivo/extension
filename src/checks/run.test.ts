@@ -2,15 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { emptyDetails, makeSelection, newAudit } from '../audit/audit.ts';
 import { addPage } from '../audit/pages.ts';
-import {
-  addRun,
-  automatedCriteria,
-  pageIssues,
-  stateFromLabel,
-  stateTitle,
-} from '../audit/runs.ts';
+import { addRun, stateFromLabel, stateTitle } from '../audit/runs.ts';
 import type { Audit } from '../audit/types.ts';
-import { selectAxeRules } from '../scanner.ts';
+import { auditPageCriteria, auditPageIssues, selectAxeRules } from '../scanner.ts';
 import type { AxeRunResult } from './page-functions.ts';
 import { toRun } from './run.ts';
 
@@ -188,7 +182,7 @@ describe('results of a page', () => {
     audit = addRun(audit, 'p1', run('', ['image-alt'])).audit;
     audit = addRun(audit, 'p1', run('menu expanded', ['image-alt'], ['color-contrast'])).audit;
     const page = audit.pages[0]!;
-    const issues = pageIssues(audit, page);
+    const issues = auditPageIssues(audit, page);
     expect(issues.map((i) => [i.id, i.ruleId, i.outcome, i.states])).toEqual([
       [1, 'image-alt', 'fail', ['in-browser', 'in-browser-menu-expanded']],
       [2, 'color-contrast', 'needs-review', ['in-browser-menu-expanded']],
@@ -203,16 +197,16 @@ describe('results of a page', () => {
     const again = addRun(audit, 'p1', run('', []));
     expect(again.replaced).toBe(true);
     expect(again.audit.pages[0]?.runs).toHaveLength(1);
-    expect(pageIssues(again.audit, again.audit.pages[0]!)).toEqual([]);
+    expect(auditPageIssues(again.audit, again.audit.pages[0]!)).toEqual([]);
   });
 
   it('never gives a pass: no failures found at best', () => {
     let audit = auditWithPage();
-    const none = automatedCriteria(audit, audit.pages[0]!);
+    const none = auditPageCriteria(audit, audit.pages[0]!);
     // 4.1.1 is not in WCAG 2.2.
     expect(new Set(none.map((c) => c.status))).toEqual(new Set(['not-tested']));
     audit = addRun(audit, 'p1', run('', ['image-alt'])).audit;
-    const criteria = automatedCriteria(audit, audit.pages[0]!);
+    const criteria = auditPageCriteria(audit, audit.pages[0]!);
     expect(criteria.find((c) => c.id === '1.1.1')?.status).toBe('fail');
     expect(criteria.find((c) => c.id === '4.1.2')?.status).toBe('no-failures-found');
     expect(criteria.find((c) => c.id === '1.3.3')?.status).toBe('not-tested');

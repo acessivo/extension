@@ -11,7 +11,6 @@ import {
   setReview,
 } from '../audit/findings.ts';
 import { findPage } from '../audit/pages.ts';
-import { pageIssues } from '../audit/runs.ts';
 import type { Audit, AuditPage, Finding, PickedElement } from '../audit/types.ts';
 import {
   highlight,
@@ -21,7 +20,7 @@ import {
   pickWithMouse,
 } from '../checks/picker.ts';
 import type { PickOutcome } from '../checks/picker.ts';
-import { IMPACTS } from '../scanner.ts';
+import { IMPACTS, auditPageIssues } from '../scanner.ts';
 import { deleteCaptures, deleteEvidenceList, getAudit, saveEvidence } from '../storage/db.ts';
 import { currentWebPage, samePage } from '../tabs.ts';
 import type { App, View } from './app.ts';
@@ -41,7 +40,7 @@ function startingFinding(
 ): Finding | undefined {
   if (view.findingId) return findFinding(audit, view.findingId);
   if (view.fromIssue) {
-    const issue = pageIssues(audit, page).find((i) => i.fingerprint === view.fromIssue);
+    const issue = auditPageIssues(audit, page).find((i) => i.fingerprint === view.fromIssue);
     return issue ? findingFromIssue(issue, page, { audit }) : undefined;
   }
   return emptyFinding({
@@ -441,7 +440,9 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
       if (changed.fromIssue && isNew) {
         // A result found on several pages is confirmed on every chosen
         // page it is on, under each page's own fingerprint.
-        const source = pageIssues(latest, page).find((i) => i.fingerprint === changed.fromIssue);
+        const source = auditPageIssues(latest, page).find(
+          (i) => i.fingerprint === changed.fromIssue,
+        );
         for (const pageId of pageIds) {
           const p = findPage(latest, pageId);
           const same = p && source ? sameIssueOn(latest, p, source) : undefined;

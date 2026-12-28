@@ -1,7 +1,7 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 
-import { AUDIT_FORMAT_VERSION } from '../audit/types.ts';
+import { migrateAudit } from '../audit/migrate.ts';
 import type { Audit, Capture, Evidence } from '../audit/types.ts';
 
 /**
@@ -10,7 +10,8 @@ import type { Audit, Capture, Evidence } from '../audit/types.ts';
  * whole; screenshots are stored apart, so listing audits stays fast.
  *
  * The database version changes only when stores or indexes change. Changes
- * to the audit itself are handled by migrateAudit, when an audit is read.
+ * to the audit itself are handled by migrateAudit (src/audit/migrate.ts),
+ * when an audit is read.
  */
 export const DB_NAME = 'acessivo-audit';
 const DB_VERSION = 2;
@@ -39,28 +40,6 @@ export function openAuditDb(name: string = DB_NAME): Promise<Db> {
       }
     },
   });
-}
-
-/**
- * An audit as stored or imported, brought up to the current format. Throws
- * for an audit written by a newer version of the extension, which this one
- * cannot read without losing data.
- */
-export function migrateAudit(stored: unknown): Audit {
-  if (typeof stored !== 'object' || stored === null || !('formatVersion' in stored)) {
-    throw new Error('This is not an Acessivo Audit audit.');
-  }
-  const version = stored.formatVersion;
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
-    throw new Error('This audit has no valid format version.');
-  }
-  if (version > AUDIT_FORMAT_VERSION) {
-    throw new Error(
-      `This audit was saved by a newer version of Acessivo Audit (format ${String(version)}). Update the extension to open it.`,
-    );
-  }
-  // Format 1 is the first: nothing to migrate yet.
-  return stored as Audit;
 }
 
 /** Every audit, most recently changed first. */

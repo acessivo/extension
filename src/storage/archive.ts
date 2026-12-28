@@ -1,17 +1,22 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 import { auditName } from '../audit/audit.ts';
-import type { Audit, Evidence } from '../audit/types.ts';
-import { migrateAudit } from './db.ts';
+import { auditTool, migrateAudit } from '../audit/migrate.ts';
+import type { Audit, Evidence, EvidenceFile } from '../audit/types.ts';
+import { checkAudit as checkAuditFile } from '../scanner.ts';
 
 /**
- * An audit as one zip file, to archive it, hand it to another auditor or
- * resume it on another computer (EXTENSION.md section 5, step 5):
+ * An audit as one zip file, to archive it, hand it to another auditor,
+ * resume it on another computer (EXTENSION.md section 5, step 5), or write
+ * its report with `acessivo-scanner report audit.json` once unzipped:
  *
- * - audit.json: the audit.
- * - evidence.json: what each evidence file is.
+ * - audit.json: the audit, in the scanner's audit schema, with the index of
+ *   its evidence files.
  * - evidence/<id>.<extension>: screenshots and other files.
  * - README.txt: what the file is, and the personal data notice.
+ *
+ * Archives exported before the audit schema have the evidence index in
+ * evidence.json instead; it is still read.
  */
 
 const EXTENSIONS: Record<string, string> = {
@@ -24,16 +29,6 @@ const EXTENSIONS: Record<string, string> = {
 /** The largest archive imported, and the largest audit.json in it. */
 export const IMPORT_MAX_BYTES = 500 * 1024 * 1024;
 const AUDIT_MAX_BYTES = 50 * 1024 * 1024;
-
-interface EvidenceEntry {
-  id: string;
-  file: string;
-  type: string;
-  createdAt: string;
-  redacted: boolean;
-  caption?: string;
-  url?: string;
-}
 
 /** A file name for the archive: the audit's name and date, in lower case words. */
 export function archiveName(audit: Audit): string {
@@ -63,28 +58,39 @@ function readme(audit: Audit, version: string): string {
   ].join('\n');
 }
 
+/** Where an evidence file goes next to audit.json. */
+export function evidencePath(item: Pick<Evidence, 'id' | 'type'>): string {
+  return `evidence/${item.id}.${EXTENSIONS[item.type] ?? 'bin'}`;
+}
+
+/**
+ * The audit as written out, in an archive or for a report: its evidence
+ * index made from the evidence stored with it, and the tool that writes it
+ * now.
+ */
+export function auditForExport(audit: Audit, evidence: Evidence[]): Audit {
+  const index = evidence.map((item): EvidenceFile => ({
+    id: item.id,
+    type: item.type,
+    file: evidencePath(item),
+    createdAt: item.createdAt,
+    redacted: item.redacted,
+    ...(item.caption !== undefined ? { caption: item.caption } : {}),
+    ...(item.url !== undefined ? { url: item.url } : {}),
+  }));
+  return { ...audit, tool: auditTool(), evidence: index };
+}
+
 export async function exportArchive(
   audit: Audit,
   evidence: Evidence[],
   version: string,
 ): Promise<Uint8Array> {
-  const entries: EvidenceEntry[] = [];
   const files: Record<string, Uint8Array> = {};
   for (const item of evidence) {
-    const file = `evidence/${item.id}.${EXTENSIONS[item.type] ?? 'bin'}`;
-    files[file] = new Uint8Array(await item.data.arrayBuffer());
-    entries.push({
-      id: item.id,
-      file,
-      type: item.type,
-      createdAt: item.createdAt,
-      redacted: item.redacted,
-      ...(item.caption !== undefined ? { caption: item.caption } : {}),
-      ...(item.url !== undefined ? { url: item.url } : {}),
-    });
+    files[evidencePath(item)] = new Uint8Array(await item.data.arrayBuffer());
   }
-  files['audit.json'] = strToU8(`${JSON.stringify(audit, null, 2)}\n`);
-  files['evidence.json'] = strToU8(`${JSON.stringify(entries, null, 2)}\n`);
+  files['audit.json'] = strToU8(`${JSON.stringify(auditForExport(audit, evidence), null, 2)}\n`);
   files['README.txt'] = strToU8(readme(audit, version));
   return zipSync(files, { level: 6 });
 }
@@ -94,21 +100,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Checks the shape of an imported audit beyond its format version, so a
- * damaged or unrelated file is refused before it is stored.
+ * An imported audit brought up to the audit schema and checked with the
+ * scanner's checkAudit, so a damaged or unrelated file is refused before it
+ * is stored.
  */
 export function checkAudit(value: unknown): Audit {
-  const audit = migrateAudit(value);
-  const raw = audit as unknown as Record<string, unknown>;
-  const problems: string[] = [];
-  if (typeof raw.id !== 'string' || !raw.id) problems.push('it has no id');
-  if (!isObject(raw.details) || !Array.isArray(raw.details.baseUrls))
-    problems.push('its details are missing');
-  if (!isObject(raw.selection)) problems.push('its WCAG version and level are missing');
-  for (const list of ['pages', 'findings', 'reviews'] as const)
-    if (!Array.isArray(raw[list])) problems.push(`its ${list} are missing`);
-  if (problems.length > 0) throw new Error(`This audit cannot be opened: ${problems.join(', ')}.`);
-  return audit;
+  return checkAuditFile(migrateAudit(value));
 }
 
 export interface ImportedArchive {
@@ -140,8 +137,9 @@ export function importArchive(bytes: Uint8Array): ImportedArchive {
     throw new Error('Its audit.json is not valid JSON.');
   }
   const audit = checkAudit(parsed);
+  // Older archives keep the evidence index in evidence.json.
   const index = files['evidence.json'];
-  let entries: unknown = [];
+  let entries: unknown = audit.evidence;
   if (index) {
     try {
       entries = JSON.parse(strFromU8(index));
@@ -166,7 +164,8 @@ export function importArchive(bytes: Uint8Array): ImportedArchive {
       ...(typeof entry.url === 'string' ? { url: entry.url } : {}),
     });
   }
-  return { audit, evidence };
+  // The index is written again from the evidence store on export.
+  return { audit: { ...audit, evidence: [] }, evidence };
 }
 
 /**
@@ -180,23 +179,53 @@ export function asCopy(
 ): ImportedArchive {
   const ids = new Map(imported.evidence.map((e) => [e.id, newId()]));
   const swap = (id: string): string => ids.get(id) ?? id;
+  const original = imported.audit;
   const audit: Audit = {
-    ...imported.audit,
+    ...original,
     id: newId(),
-    details: { ...imported.audit.details, siteName: `${auditName(imported.audit)} (copy)` },
-    findings: imported.audit.findings.map((f) => ({
+    details: { ...original.details, siteName: `${auditName(original)} (copy)` },
+    pages: original.pages.map((p) => ({
+      ...p,
+      runs: p.runs.map((r) => ({
+        ...r,
+        issues: r.issues.map((i) => ({
+          ...i,
+          nodes: i.nodes.map((n) => (n.screenshot ? { ...n, screenshot: swap(n.screenshot) } : n)),
+        })),
+      })),
+    })),
+    processes: original.processes.map((p) => ({
+      ...p,
+      steps: p.steps.map((s) => (s.screenshot ? { ...s, screenshot: swap(s.screenshot) } : s)),
+    })),
+    findings: original.findings.map((f) => ({
       ...f,
       evidence: f.evidence.map(swap),
       elements: f.elements.map((el) =>
         el.screenshot ? { ...el, screenshot: swap(el.screenshot) } : el,
       ),
     })),
-    ...(imported.audit.scan
+    evidence: original.evidence.map((e) => {
+      const id = swap(e.id);
+      return { ...e, id, file: evidencePath({ id, type: e.type }) };
+    }),
+    ...(original.retest
+      ? {
+          retest: {
+            ...original.retest,
+            findings: original.retest.findings.map((f) => ({
+              ...f,
+              evidence: f.evidence.map(swap),
+            })),
+          },
+        }
+      : {}),
+    ...(original.scan
       ? {
           scan: {
-            ...imported.audit.scan,
+            ...original.scan,
             evidence: Object.fromEntries(
-              Object.entries(imported.audit.scan.evidence).map(([path, id]) => [path, swap(id)]),
+              Object.entries(original.scan.evidence).map(([path, id]) => [path, swap(id)]),
             ),
           },
         }

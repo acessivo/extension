@@ -1,6 +1,7 @@
 import { inScope } from '../audit/audit.ts';
-import { canRelink, linkPage, scannedPage, setPageUrl } from '../audit/scan.ts';
+import { canRelink, linkPage, setPageUrl } from '../audit/scan.ts';
 import type { Audit, AuditPage } from '../audit/types.ts';
+import { scannedPageOf } from '../scanner.ts';
 import { currentWebPage, samePage } from '../tabs.ts';
 import type { App, View } from './app.ts';
 import { h, record, uid } from './dom.ts';
@@ -22,7 +23,7 @@ const STATUS: Record<string, string> = {
 export function scanLinkSection(app: App, audit: Audit, page: AuditPage): HTMLElement | null {
   const scan = audit.scan;
   if (!scan) return null;
-  const scanned = scannedPage(audit, page);
+  const scanned = scannedPageOf(audit, page);
   const here: View = { name: 'page', id: audit.id, pageId: page.id, focus: 'scan-link' };
   const relink = canRelink(audit, page.id);
 

@@ -1,6 +1,5 @@
-import { criteriaInScope, criterionName, wcagData } from '../scanner.ts';
+import { auditPageCriteria, criteriaInScope, criterionName, wcagData } from '../scanner.ts';
 import type { Criterion, CriterionResult, CriterionStatus } from '../scanner.ts';
-import { automatedCriteria } from './runs.ts';
 import { MANUAL_RESULTS } from './types.ts';
 import type { Audit, AuditPage, CriterionRecord, ManualResult } from './types.ts';
 
@@ -42,7 +41,7 @@ export interface ChecklistGroup {
  */
 export function checklist(audit: Audit, page: AuditPage): ChecklistGroup[] {
   const { wcagVersion, level } = audit.selection;
-  const automated = new Map(automatedCriteria(audit, page).map((c) => [c.id, c]));
+  const automated = new Map(auditPageCriteria(audit, page).map((c) => [c.id, c]));
   const data = wcagData();
   const items = criteriaInScope(wcagVersion, level).map((c): ChecklistItem => {
     const record = page.results[c.id];

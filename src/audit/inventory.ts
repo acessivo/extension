@@ -1,6 +1,5 @@
-import { manualCheck, manualData } from '../scanner.ts';
+import { manualCheck, manualData, scannedPageOf } from '../scanner.ts';
 import type { ManualCheck, ManualInventory, PageInventory } from '../scanner.ts';
-import { scannedPage } from './scan.ts';
 import type { Audit, AuditPage } from './types.ts';
 
 /**
@@ -27,7 +26,7 @@ export function inventoryOf(audit: Audit, page: AuditPage): InventorySource | un
   const runs = page.runs.filter((r) => r.inventory).sort((a, b) => b.ranAt.localeCompare(a.ranAt));
   const latest = runs[0];
   if (latest?.inventory) return { inventory: latest.inventory, from: 'browser', at: latest.ranAt };
-  const scanned = scannedPage(audit, page);
+  const scanned = scannedPageOf(audit, page);
   const state = scanned?.states.find((s) => s.inventory);
   if (state?.inventory) return { inventory: state.inventory, from: 'scan', at: state.scannedAt };
   return undefined;
@@ -210,7 +209,7 @@ export function focusOrderOf(
   audit: Audit,
   page: AuditPage,
 ): { summary: string; sequence: Prompt[]; screenshot?: string } | undefined {
-  const order = scannedPage(audit, page)?.states.find((s) => s.focusOrder)?.focusOrder;
+  const order = scannedPageOf(audit, page)?.states.find((s) => s.focusOrder)?.focusOrder;
   if (!order) return undefined;
   return {
     summary: [
