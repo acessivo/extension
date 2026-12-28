@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import type { BrowserContext, Worker } from 'playwright';
+import type { BrowserContext, Page, Worker } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FIXTURE_PASSWORD, FIXTURE_USER, startFixtureServer } from '../../fixtures/server.ts';
@@ -35,6 +35,39 @@ afterAll(async () => {
   await context.close();
   await server.close();
 });
+
+/** Opens the side panel page in a tab, as the tests cannot open the side panel itself. */
+async function openPanel(): Promise<Page> {
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  return panel;
+}
+
+/** Starts an audit of the fixture site from the side panel. */
+async function startAudit(panel: Page, name: string): Promise<void> {
+  await panel.getByRole('button', { name: 'New audit' }).click();
+  await panel.getByLabel('Site name').fill(name);
+  await panel.getByLabel('Base URLs (required)').fill(server.url);
+  await panel.getByRole('button', { name: 'Start audit' }).click();
+  await expect.poll(() => panel.getByRole('heading', { level: 1 }).textContent()).toBe(name);
+}
+
+/**
+ * Makes a site's tab the one the auditor used last, then brings the side
+ * panel's tab back to the front: background tabs are slowed down.
+ */
+async function useTab(site: Page, panel: Page): Promise<void> {
+  await site.bringToFront();
+  await panel.bringToFront();
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto(`${server.url}/sign-in`);
+  await page.getByLabel('User name').fill(FIXTURE_USER);
+  await page.getByLabel('Password').fill(FIXTURE_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL(`${server.url}/account`);
+}
 
 describe('the Chrome build', () => {
   it('asks for no host access at install, only optional access asked at run time', () => {
@@ -146,16 +179,80 @@ describe('the fixture site, audited in the same browser', () => {
 
   it('has the known issues on its signed-in pages, once signed in', async () => {
     const page = await context.newPage();
-    await page.goto(`${server.url}/sign-in`);
-    await page.getByLabel('User name').fill(FIXTURE_USER);
-    await page.getByLabel('Password').fill(FIXTURE_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL(`${server.url}/account`);
+    await signIn(page);
     for (const known of knownPages.filter((p) => p.signedIn)) {
       await page.goto(`${server.url}${known.path}`);
       expect(new URL(page.url()).pathname, known.path).toBe(known.path);
       expect(await axeFailures(page), known.path).toEqual(known.failures);
     }
     await page.close();
+  });
+});
+
+describe('pages and the sample', () => {
+  it('adds pages from tabs, signed in or not, and keeps the sample', async () => {
+    const site = await context.newPage();
+    await site.goto(`${server.url}/`);
+    const panel = await openPanel();
+    await startAudit(panel, 'Pages test');
+    await expect.poll(() => panel.getByText('No pages yet.').count()).toBe(1);
+
+    // The public home page.
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await expect.poll(() => panel.getByRole('status').textContent()).toBe('Added Fixture Shop.');
+    await expect
+      .poll(() =>
+        panel
+          .getByRole('heading', { level: 2, name: 'Pages' })
+          .evaluate((el) => el === document.activeElement),
+      )
+      .toBe(true);
+
+    // A page behind the sign-in, reached in the auditor's own session.
+    await signIn(site);
+    await site.goto(`${server.url}/account/orders`);
+    await useTab(site, panel);
+    await panel.getByLabel('How you reached it (optional)').fill('signed in as the fixture user');
+    await panel.getByLabel('Needs a sign-in').check();
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await expect
+      .poll(() =>
+        panel.getByRole('heading', { level: 3, name: 'Your orders - Fixture Shop' }).count(),
+      )
+      .toBe(1);
+    await expect.poll(() => panel.getByText('Needs: Needs a sign-in').count()).toBe(1);
+    await expect
+      .poll(() => panel.getByText('Reached by: signed in as the fixture user').count())
+      .toBe(1);
+    expect(await axeFailures(panel)).toEqual([]);
+
+    // Reasons for the sample, and a page taken out of it.
+    await panel.getByRole('button', { name: 'Edit page Fixture Shop' }).click();
+    await expect
+      .poll(() => panel.getByRole('heading', { level: 3, name: 'Edit Fixture Shop' }).count())
+      .toBe(1);
+    expect(await axeFailures(panel)).toEqual([]);
+    await panel.getByLabel('Common page').check();
+    await panel.getByLabel('Essential functionality').check();
+    await panel.getByRole('button', { name: 'Save page' }).click();
+    await expect
+      .poll(() => panel.getByText('Why: Common page, Essential functionality').count())
+      .toBe(1);
+
+    await panel.getByRole('button', { name: 'Edit page Your orders - Fixture Shop' }).click();
+    await panel.getByLabel('In the sample').uncheck();
+    await panel.getByRole('button', { name: 'Save page' }).click();
+    await expect.poll(() => panel.getByText('In the sample: no, results kept').count()).toBe(1);
+
+    // A page with nothing recorded on it can be deleted.
+    await panel.getByRole('button', { name: 'Edit page Fixture Shop' }).click();
+    await panel.getByRole('button', { name: 'Delete page' }).click();
+    await panel.getByRole('dialog').getByRole('button', { name: 'Delete page' }).click();
+    await expect.poll(() => panel.getByRole('status').textContent()).toBe('Deleted Fixture Shop.');
+    await expect.poll(() => panel.locator('.pages > li').count()).toBe(1);
+
+    await panel.close();
+    await site.close();
   });
 });

@@ -10,5 +10,7 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 60_000,
     hookTimeout: 120_000,
+    // Screens change after the extension reads and writes its storage.
+    expect: { poll: { timeout: 10_000 } },
   },
 });
