@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright';
@@ -529,6 +531,55 @@ describe('findings and reviews', () => {
     await expect
       .poll(() => panel.getByRole('region', { name: 'Findings' }).locator('.findings > li').count())
       .toBe(2);
+    expect(await axeFailures(panel)).toEqual([]);
+    await panel.close();
+    await site.close();
+  });
+});
+
+describe('export and import', () => {
+  it('exports an audit as a zip file and imports it again', async () => {
+    const site = await context.newPage();
+    await site.goto(`${server.url}/`);
+    const panel = await openPanel();
+    await startAudit(panel, 'Export test');
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await expect.poll(() => panel.locator('.pages > li').count()).toBe(1);
+    expect(await axeFailures(panel)).toEqual([]);
+
+    const downloaded = panel.waitForEvent('download');
+    await panel.getByRole('button', { name: 'Export as a zip file' }).click();
+    const download = await downloaded;
+    expect(download.suggestedFilename()).toMatch(
+      /^acessivo-audit-export-test-\d{4}-\d{2}-\d{2}\.zip$/,
+    );
+    const file = join(mkdtempSync(join(tmpdir(), 'acessivo-audit-')), download.suggestedFilename());
+    await download.saveAs(file);
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toMatch(/^Exported as acessivo-audit-export-test-/);
+
+    // Imported into the same browser, it is kept as a copy.
+    await panel.getByRole('button', { name: 'All audits' }).click();
+    await panel.getByLabel('Audit file').setInputFiles(file);
+    await panel.getByRole('button', { name: 'Import' }).click();
+    const heading = panel.getByRole('heading', { level: 1 });
+    await expect.poll(() => heading.textContent()).toBe('Export test (copy)');
+    await expect.poll(() => panel.getByRole('status').textContent()).toMatch(/^Imported as a copy/);
+    await expect
+      .poll(() => panel.getByRole('heading', { level: 3, name: 'Fixture Shop' }).count())
+      .toBe(1);
+
+    // A file that is not an audit is refused with a message.
+    await panel.getByRole('button', { name: 'All audits' }).click();
+    const notAudit = join(dirname(file), 'notes.zip');
+    writeFileSync(notAudit, 'not a zip');
+    await panel.getByLabel('Audit file').setInputFiles(notAudit);
+    await panel.getByRole('button', { name: 'Import' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toBe('The file could not be imported. This file is not a zip file.');
     expect(await axeFailures(panel)).toEqual([]);
     await panel.close();
     await site.close();
