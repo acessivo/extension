@@ -10,12 +10,14 @@ import {
 } from '../audit/audit.ts';
 import type { Audit } from '../audit/types.ts';
 import { grantedPatterns, removePatterns, requestPatterns } from '../permissions.ts';
-import { SCANNER_VERSION, profile } from '../scanner.ts';
+import { SEVERITY_LABELS } from '../audit/findings.ts';
+import { SCANNER_VERSION, compareCriteria, profile } from '../scanner.ts';
 import { deleteAudit, getAudit, listAudits, saveAudit } from '../storage/db.ts';
 import type { App, Render, View } from './app.ts';
 import { detailsForm } from './details-form.ts';
 import type { DetailsValues } from './details-form.ts';
 import { formatTime, h, record } from './dom.ts';
+import { findingView } from './finding-view.ts';
 import { pageView } from './page-view.ts';
 import { pagesSection, saveAndShow } from './pages.ts';
 
@@ -29,6 +31,8 @@ export const render: Render = async (app, view) => {
       return auditView(app, view);
     case 'page':
       return pageView(app, view);
+    case 'finding':
+      return findingView(app, view);
   }
 };
 
@@ -162,6 +166,7 @@ async function auditView(app: App, view: Extract<View, { name: 'audit' }>): Prom
     await accessSection(app, audit),
     detailsSection(audit, save),
     pagesSection(app, audit),
+    findingsSection(app, audit),
     deleteSection(app, audit),
   ];
 }
@@ -317,5 +322,59 @@ function deleteSection(app: App, audit: Audit): HTMLElement {
       ),
     ),
     dialog,
+  );
+}
+
+/** Every finding of the audit, with the pages it is on. */
+function findingsSection(app: App, audit: Audit): HTMLElement {
+  const sorted = [...audit.findings].sort(
+    (a, b) =>
+      compareCriteria(a.criteria[0] ?? '9', b.criteria[0] ?? '9') ||
+      a.createdAt.localeCompare(b.createdAt),
+  );
+  return h(
+    'section',
+    { 'aria-labelledby': 'all-findings' },
+    h('h2', { id: 'all-findings' }, 'Findings'),
+    sorted.length === 0
+      ? h('p', {}, 'No findings yet. Record them from each page.')
+      : h(
+          'ul',
+          { class: 'findings' },
+          sorted.map((f) => {
+            const pages = f.pageIds
+              .map((id) => audit.pages.find((p) => p.id === id))
+              .filter((p) => p !== undefined);
+            const first = pages[0];
+            return h(
+              'li',
+              {},
+              first
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'link',
+                      onclick: () =>
+                        void app.show({
+                          name: 'finding',
+                          id: audit.id,
+                          pageId: first.id,
+                          findingId: f.id,
+                        }),
+                    },
+                    f.title,
+                  )
+                : h('span', {}, f.title),
+              h(
+                'ul',
+                {},
+                record('Criteria', f.criteria.join(', ')),
+                record('Severity', SEVERITY_LABELS[f.severity]),
+                record('Pages', pages.map((p) => p.title).join(', ')),
+              ),
+            );
+          }),
+        ),
   );
 }

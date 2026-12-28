@@ -413,3 +413,124 @@ describe('the checklist', () => {
     await site.close();
   });
 });
+
+describe('findings and reviews', () => {
+  it('confirms and rejects automated results, and records findings with picked elements', async () => {
+    const site = await context.newPage();
+    await signIn(site);
+    const panel = await openPanel();
+    await startAudit(panel, 'Findings test');
+    await useTab(site, panel);
+    await panel.getByLabel('Needs a sign-in').check();
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await panel.getByRole('button', { name: 'Evaluate Your account - Fixture Shop' }).click();
+    await panel.getByRole('button', { name: 'Run automated checks on this page' }).click();
+    await expect.poll(() => panel.getByText(/^Reviewed: 0 of \d+\./).count()).toBe(1);
+    const heading = panel.getByRole('heading', { level: 1 });
+
+    // The label failure, confirmed as a finding pre-filled from the result.
+    await panel.getByRole('button', { name: 'Confirm as a finding label' }).click();
+    await expect.poll(() => heading.textContent()).toBe('New finding');
+    await expect
+      .poll(() => panel.getByLabel('Title (required)').inputValue())
+      .toBe('Form elements must have labels');
+    await expect
+      .poll(() => panel.getByLabel('Success criteria (required)').inputValue())
+      .toBe('4.1.2');
+    // The e-mail address in the field's value is not kept.
+    await expect
+      .poll(() => panel.locator('.elements pre').first().textContent())
+      .toContain('value="[redacted]"');
+    expect(await panel.locator('.elements').textContent()).not.toContain('ana@example.com');
+    expect(await axeFailures(panel)).toEqual([]);
+    await panel
+      .getByLabel('Who is affected and how')
+      .fill('Screen reader users do not know what to type.');
+    await panel.getByRole('button', { name: 'Save finding' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toBe('Finding saved. Recorded as fail on this page: 4.1.2.');
+    await expect
+      .poll(() =>
+        panel
+          .getByText('Your review: confirmed as the finding "Form elements must have labels".')
+          .count(),
+      )
+      .toBe(1);
+    await expect
+      .poll(() => panel.locator('#criterion-4-1-2').textContent())
+      .toContain('Your result: fail.');
+
+    // The contrast failure, rejected with a reason.
+    await panel.getByRole('button', { name: 'Reject color-contrast' }).click();
+    await panel.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect
+      .poll(() => panel.getByRole('link', { name: 'Say why it is a false positive.' }).count())
+      .toBe(1);
+    await panel
+      .getByLabel('Why it is a false positive (required)')
+      .fill('Checked by hand: 4.6 to 1.');
+    await panel.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect
+      .poll(() =>
+        panel
+          .getByText('Your review: rejected as a false positive: Checked by hand: 4.6 to 1..')
+          .count(),
+      )
+      .toBe(1);
+    await expect.poll(() => panel.getByText(/^Reviewed: 2 of \d+\./).count()).toBe(1);
+
+    // A finding of the auditor's own, with elements picked by mouse and keyboard.
+    await panel.getByRole('button', { name: 'Record a finding', exact: true }).click();
+    await expect.poll(() => heading.textContent()).toBe('New finding');
+    await panel.getByLabel('Title (required)').fill('The address is not marked up as an address');
+    await panel.getByLabel('Success criteria (required)').fill('1.3.1, 9.9.9');
+
+    await panel.getByRole('button', { name: 'Pick with the mouse' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toMatch(/^Click the element on the page/);
+    await site.getByText('1 Test Street').click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toBe('Added: generic, dd:nth-of-type(2).');
+    // The click did not reach the page.
+    expect(new URL(site.url()).pathname).toBe('/account');
+
+    await panel.getByRole('button', { name: 'Parent' }).click();
+    await expect.poll(() => panel.getByRole('status').textContent()).toBe('Now: generic, dl.');
+
+    await site.getByRole('link', { name: 'Your orders' }).focus();
+    await panel.getByRole('button', { name: 'Pick the focused element' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toBe('Added: link, "Your orders", li:nth-of-type(2) > a.');
+    await panel.getByRole('button', { name: 'Remove element 2' }).click();
+    await expect.poll(() => panel.locator('.elements > li').count()).toBe(1);
+    // The overlay on the page is hidden from assistive technologies.
+    await expect
+      .poll(() => site.locator('acessivo-audit-overlay').getAttribute('aria-hidden'))
+      .toBe('true');
+
+    await panel.getByRole('button', { name: 'Save finding' }).click();
+    await expect
+      .poll(() =>
+        panel.getByRole('link', { name: 'Not a success criterion in scope: 9.9.9.' }).count(),
+      )
+      .toBe(1);
+    await panel.getByLabel('Success criteria (required)').fill('1.3.1');
+    await panel.getByRole('button', { name: 'Save finding' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toBe('Finding saved. Recorded as fail on this page: 1.3.1.');
+    await expect.poll(() => panel.locator('.findings > li').count()).toBe(2);
+
+    await panel.getByRole('button', { name: 'Back to the audit' }).click();
+    await expect
+      .poll(() => panel.getByRole('region', { name: 'Findings' }).locator('.findings > li').count())
+      .toBe(2);
+    expect(await axeFailures(panel)).toEqual([]);
+    await panel.close();
+    await site.close();
+  });
+});

@@ -10,7 +10,7 @@ import { MANUAL_RESULTS } from '../audit/types.ts';
 import type { Audit, AuditPage } from '../audit/types.ts';
 import { getAudit } from '../storage/db.ts';
 import type { App } from './app.ts';
-import { h, record, uid } from './dom.ts';
+import { h, hidden, record, uid } from './dom.ts';
 import { saveAndShow } from './pages.ts';
 
 /** The id of a criterion's summary, to return focus to it after saving. */
@@ -121,12 +121,17 @@ function criterionItem(
     h('p', { class: 'field' }, h('label', { for: notesId }, 'Notes'), notes),
     h(
       'p',
-      {},
+      { class: 'actions' },
+      h('button', { type: 'submit' }, 'Save result', hidden(` for ${c.id}`)),
       h(
         'button',
-        { type: 'submit' },
-        'Save result',
-        h('span', { class: 'visually-hidden' }, ` for ${c.id}`),
+        {
+          type: 'button',
+          onclick: () =>
+            void app.show({ name: 'finding', id: audit.id, pageId: page.id, criterion: c.id }),
+        },
+        'Record a finding',
+        hidden(` for ${c.id}`),
       ),
     ),
   );
