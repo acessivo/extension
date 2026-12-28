@@ -737,6 +737,26 @@ describe('starting from a scan', () => {
       .toContain('Automated: 1 failure.');
     expect(await axeFailures(panel)).toEqual([]);
 
+    // The checklist guides the manual check: the scan's result, the
+    // procedure and the page's images, each shown on the live page.
+    const home = await context.newPage();
+    await home.goto(`${server.url}/`);
+    await useTab(home, panel);
+    await panel.locator('#criterion-1-1-1').click();
+    const item = panel.locator('.checklist > li', { has: panel.locator('#criterion-1-1-1') });
+    await expect.poll(() => item.getByRole('heading', { name: 'How to check' }).count()).toBe(1);
+    expect(await item.textContent()).toContain('Failure: Images must have alternative text.');
+    expect(await item.textContent()).toContain('Passes when: Every meaningful image');
+    expect(await item.textContent()).toContain('Look closer: no text alternative.');
+    await item.getByRole('button', { name: /^Show on the page img with no alt/ }).click();
+    await expect.poll(() => panel.getByRole('status').textContent()).toBe('Outlined on the page.');
+    await item.getByRole('button', { name: 'Go to the result to review it image-alt' }).click();
+    await expect
+      .poll(() => panel.evaluate(() => document.activeElement?.textContent))
+      .toBe('Images must have alternative text');
+    expect(await axeFailures(panel)).toEqual([]);
+    await home.close();
+
     // The scanner was sent to the sign-in form from the account page: the
     // auditor signs in and audits the account page as that scanned page.
     const site = await context.newPage();

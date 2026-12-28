@@ -10,7 +10,10 @@ import { MANUAL_RESULTS } from '../audit/types.ts';
 import type { Audit, AuditPage } from '../audit/types.ts';
 import { getAudit } from '../storage/db.ts';
 import type { App } from './app.ts';
-import { h, hidden, record, uid } from './dom.ts';
+import { pageIssues } from '../audit/runs.ts';
+import type { Issue } from '../scanner.ts';
+import { h, hidden, record, replace, uid } from './dom.ts';
+import { guidance } from './guidance.ts';
 import { saveAndShow } from './pages.ts';
 
 /** The id of a criterion's summary, to return focus to it after saving. */
@@ -37,6 +40,7 @@ export function checklistSection(
   openId?: string,
 ): HTMLElement {
   const groups = checklist(audit, page);
+  const issues = pageIssues(audit, page).filter((i) => !i.bestPractice);
   const counts = progress(groups);
   const done = counts.total - counts['not-tested'];
   return h(
@@ -64,7 +68,14 @@ export function checklistSection(
           'ul',
           { class: 'checklist' },
           gl.items.map((item) =>
-            criterionItem(app, audit, page, item, openId === criterionAnchor(item.criterion.id)),
+            criterionItem(
+              app,
+              audit,
+              page,
+              item,
+              issues.filter((i) => i.criteria.includes(item.criterion.id)),
+              openId === criterionAnchor(item.criterion.id),
+            ),
           ),
         ),
       ]),
@@ -77,6 +88,7 @@ function criterionItem(
   audit: Audit,
   page: AuditPage,
   item: ChecklistItem,
+  issues: Issue[],
   open: boolean,
 ): HTMLLIElement {
   const c = item.criterion;
@@ -148,12 +160,24 @@ function criterionItem(
       );
     })();
   });
+  // The guidance is built when the criterion is first opened: the
+  // checklist has dozens of criteria, each with up to hundreds of prompts.
+  const help = h('div', {});
+  const fill = () => {
+    if (help.childElementCount === 0) replace(help, guidance(app, audit, page, c, issues));
+  };
+  if (open) fill();
   return h(
     'li',
     {},
     h(
       'details',
-      { open },
+      {
+        open,
+        ontoggle: (event: Event) => {
+          if ((event.currentTarget as HTMLDetailsElement).open) fill();
+        },
+      },
       h(
         'summary',
         { id: anchor },
@@ -167,15 +191,8 @@ function criterionItem(
           ? record('Rules that applied', item.automated.rules.join(', '))
           : null,
         item.automated.note ? record('Note', item.automated.note) : null,
-        record(
-          'Guidance',
-          h(
-            'a',
-            { href: c.understanding, target: '_blank', rel: 'noreferrer' },
-            `Understanding ${c.id}`,
-          ),
-        ),
       ),
+      help,
       form,
     ),
   );

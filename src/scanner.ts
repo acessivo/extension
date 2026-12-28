@@ -1,5 +1,6 @@
 import { provideData } from '@acessivo/scanner/core';
 import axeRules from '@acessivo/scanner/data/axe-rules.json' with { type: 'json' };
+import manual from '@acessivo/scanner/data/manual.json' with { type: 'json' };
 import profiles from '@acessivo/scanner/data/profiles.json' with { type: 'json' };
 import standards from '@acessivo/scanner/data/standards.json' with { type: 'json' };
 import wcag from '@acessivo/scanner/data/wcag.json' with { type: 'json' };
@@ -15,6 +16,7 @@ provideData({
   'axe-rules.json': axeRules,
   'standards.json': standards,
   'profiles.json': profiles,
+  'manual.json': manual,
 });
 
 /** The version of @acessivo/scanner the extension is built with. */

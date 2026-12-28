@@ -9,7 +9,6 @@ import {
 import { GATE_LABELS, findPage, isSignedIn } from '../audit/pages.ts';
 import { addRun, deleteRun, pageIssues, stateTitle } from '../audit/runs.ts';
 import type { Audit, AuditPage, PageRun } from '../audit/types.ts';
-import { highlight } from '../checks/picker.ts';
 import { runChecks } from '../checks/run.ts';
 import { axeRulesData, criterion, criterionName, isInBrowserState } from '../scanner.ts';
 import type { Issue, WcagVersion } from '../scanner.ts';
@@ -22,6 +21,7 @@ import { checklistSection } from './checklist.ts';
 import { evidenceImage } from './evidence.ts';
 import { saveAndShow } from './pages.ts';
 import { scanLinkSection } from './scan-link.ts';
+import { showButton } from './show.ts';
 
 type PageViewState = Extract<View, { name: 'page' }>;
 
@@ -479,33 +479,7 @@ function issueItem(ctx: ResultContext, issue: Issue): HTMLLIElement {
             ),
             h('pre', {}, h('code', {}, n.html)),
             scanScreenshot(ctx, n.screenshot, `The element in the scan: ${n.selector}`),
-            h(
-              'p',
-              {},
-              h(
-                'button',
-                {
-                  type: 'button',
-                  onclick: () => {
-                    void (async () => {
-                      const tab = await currentWebPage();
-                      if (!tab || !samePage(tab.url, ctx.page.url)) {
-                        ctx.app.announce(`Open ${ctx.page.url} in a tab first.`);
-                        return;
-                      }
-                      const result = await highlight(tab.tabId, n.selector).catch(
-                        (error: unknown) => ({
-                          error: error instanceof Error ? error.message : String(error),
-                        }),
-                      );
-                      ctx.app.announce('error' in result ? result.error : 'Outlined on the page.');
-                    })();
-                  },
-                },
-                'Show on the page',
-                hidden(` ${n.selector}`),
-              ),
-            ),
+            h('p', {}, showButton(ctx.app, ctx.page, n.selector)),
           ),
         ),
       ),
