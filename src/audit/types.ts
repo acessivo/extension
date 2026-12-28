@@ -170,8 +170,13 @@ export interface Finding {
   transcript: string;
   /** Evidence ids of screenshots. */
   evidence: string[];
-  /** Set when the finding confirms an automated result. */
+  /** Set when the finding confirms an automated result: that result's fingerprint. */
   fromIssue?: string;
+  /**
+   * A stable identity, built like the scanner's fingerprints, for matching
+   * the finding in a retest; set when it is saved.
+   */
+  fingerprint?: string;
   createdAt: string;
   updatedAt: string;
 }

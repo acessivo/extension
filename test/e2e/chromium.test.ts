@@ -779,6 +779,9 @@ describe('starting from a scan', () => {
     const results = panel.getByRole('region', { name: 'Automated results' });
     expect(await results.textContent()).toContain('Found in: the scan (desktop)');
     expect(await results.textContent()).toContain('Found in: the page as it loaded');
+    expect(await results.textContent()).toContain(
+      'Also found on: Sign in - Fixture Shop. A finding confirmed from it starts on those pages too.',
+    );
 
     // Confirming the site-wide item records it on both linked sign-in pages.
     await panel

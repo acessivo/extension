@@ -6,7 +6,10 @@ import {
   clearReview,
   deleteFinding,
   emptyFinding,
+  findingFingerprint,
   findingFromIssue,
+  issuePages,
+  sameIssueOn,
   pageFindings,
   parseCriteria,
   reviewFor,
@@ -14,7 +17,8 @@ import {
   setReview,
 } from './findings.ts';
 import { addPage } from './pages.ts';
-import type { Audit } from './types.ts';
+import { pageIssues } from './runs.ts';
+import type { Audit, PageRun } from './types.ts';
 
 function audit(): Audit {
   const a = newAudit({
@@ -122,5 +126,108 @@ describe('reviews of automated results', () => {
     expect(reviewFor(a, 'p1', 'abc123')?.decision).toBe('passed');
     a = clearReview(a, 'p1', 'abc123');
     expect(reviewFor(a, 'p1', 'abc123')).toBeUndefined();
+  });
+});
+
+/** A run in the browser with one image-alt result on the given elements. */
+function run(nodes: { selector: string; html: string }[]): PageRun {
+  return {
+    id: crypto.randomUUID(),
+    state: 'in-browser',
+    applied: ['image-alt'],
+    issues: [
+      {
+        engine: 'axe-core',
+        ruleId: 'image-alt',
+        outcome: 'fail',
+        impact: 'critical',
+        criteria: ['1.1.1'],
+        bestPractice: false,
+        description: 'Images need alt text',
+        help: 'Images must have alternative text',
+        helpUrl: 'https://example.com/image-alt',
+        nodes: nodes.map((n) => ({ ...n, summary: 'Add alt text' })),
+      },
+    ],
+  } as unknown as PageRun;
+}
+
+function twoPages(): Audit {
+  let a = audit();
+  const added = addPage(a, { url: 'https://shop.example/orders', title: 'Orders' }, { id: 'p2' });
+  if (!added.ok) throw new Error('not added');
+  a = added.audit;
+  const logo = { selector: 'header > img.logo-3f9a2c1', html: '<img  class="logo">' };
+  return {
+    ...a,
+    pages: [
+      { ...a.pages[0]!, runs: [run([logo])] },
+      {
+        ...a.pages[1]!,
+        runs: [
+          run([
+            { selector: 'header > img.logo-77be0d2', html: '<img class="logo">' },
+            { selector: 'main img', html: '<img src="x.png">' },
+          ]),
+        ],
+      },
+    ],
+  };
+}
+
+describe('the same result on several pages', () => {
+  it('is matched on the shared element, as the scanner groups site-wide issues', () => {
+    const a = twoPages();
+    const [account, orders] = a.pages;
+    const onAccount = pageIssues(a, account!)[0]!;
+    const onOrders = sameIssueOn(a, orders!, onAccount);
+    expect(onOrders?.ruleId).toBe('image-alt');
+    // Each page keeps its own fingerprint, from its own address.
+    expect(onOrders?.fingerprint).not.toBe(onAccount.fingerprint);
+    expect(issuePages(a, onAccount, 'p1')).toEqual(['p1', 'p2']);
+    expect(findingFromIssue(onAccount, account!, { audit: a }).pageIds).toEqual(['p1', 'p2']);
+  });
+
+  it('is not matched on another element or another rule', () => {
+    const a = twoPages();
+    const onOrders = pageIssues(a, a.pages[1]!)[0]!;
+    const elsewhere = { ...onOrders, nodes: onOrders.nodes.slice(1) };
+    expect(issuePages(a, elsewhere, 'p2')).toEqual(['p2']);
+    expect(sameIssueOn(a, a.pages[0]!, { ...onOrders, ruleId: 'role-img-alt' })).toBeUndefined();
+  });
+});
+
+describe('finding fingerprints', () => {
+  it('are the automated result’s for a confirmed result', () => {
+    const f = { ...emptyFinding({ pageIds: ['p1'] }), fromIssue: 'abc' };
+    expect(findingFingerprint(audit(), f)).toBe('abc');
+  });
+
+  it('are stable for the auditor’s own findings, and kept when saved', () => {
+    const a = audit();
+    const f = {
+      ...emptyFinding({ pageIds: ['p1'], criteria: ['4.1.2', '1.3.1'] }),
+      elements: [{ selector: '#field-9c1f2ab', html: '<input>' }],
+    };
+    const same = {
+      ...f,
+      id: 'other',
+      criteria: ['1.3.1', '4.1.2'],
+      elements: [{ selector: '#field-0d0e1f2', html: '' }],
+    };
+    expect(findingFingerprint(a, f)).toMatch(/^[0-9a-f]{16}$/);
+    expect(findingFingerprint(a, same)).toBe(findingFingerprint(a, f));
+    expect(findingFingerprint(a, { ...f, criteria: ['1.3.1'] })).not.toBe(findingFingerprint(a, f));
+    expect(saveFinding(a, f).findings[0]?.fingerprint).toBe(findingFingerprint(a, f));
+  });
+
+  it('leave out the page for a finding on several pages', () => {
+    const a = twoPages();
+    const f = emptyFinding({ pageIds: ['p1', 'p2'], criteria: ['1.1.1'] });
+    const g = emptyFinding({ pageIds: ['p2', 'p1'], criteria: ['1.1.1'] });
+    expect(findingFingerprint(a, f)).toBe(findingFingerprint(a, g));
+    expect(findingFingerprint(a, f)).not.toBe(
+      findingFingerprint(a, emptyFinding({ pageIds: ['p1'], criteria: ['1.1.1'] })),
+    );
   });
 });

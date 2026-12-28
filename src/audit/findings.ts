@@ -1,6 +1,12 @@
-import { compareCriteria, criteriaInScope } from '../scanner.ts';
+import {
+  compareCriteria,
+  criteriaInScope,
+  issueFingerprint,
+  normalizeSelector,
+} from '../scanner.ts';
 import type { Impact, Issue } from '../scanner.ts';
 import { redactSnippet } from './redact.ts';
+import { fingerprintUrl, pageIssues } from './runs.ts';
 import type { Audit, AuditPage, Finding, PickedElement, Review } from './types.ts';
 
 export const SEVERITY_LABELS: Record<Impact, string> = {
@@ -48,7 +54,7 @@ export function emptyFinding(options: {
 export function findingFromIssue(
   issue: Issue,
   page: AuditPage,
-  options: { now?: Date; audit?: Pick<Audit, 'pages' | 'scan'> } = {},
+  options: { now?: Date; audit?: Audit } = {},
 ): Finding {
   const fixes = [...new Set(issue.nodes.map((n) => n.summary).filter(Boolean))];
   const screenshots = options.audit?.scan?.evidence ?? {};
@@ -76,20 +82,72 @@ export function findingFromIssue(
   };
 }
 
+/** What makes two results the same kind of result, whatever the page, as the scanner groups them. */
+function kindKey(
+  i: Pick<Issue, 'engine' | 'ruleId' | 'outcome' | 'criteria' | 'component'>,
+): string {
+  return [i.engine, i.ruleId, i.outcome, i.criteria.join(','), i.component ?? ''].join('\u0000');
+}
+
+/** What makes two elements on different pages the same element, as the scanner groups them. */
+function elementKey(n: { selector: string; html: string }): string {
+  return [normalizeSelector(n.selector), n.html.replace(/\s+/g, ' ').trim()].join('\u0000');
+}
+
+/**
+ * The same automated result on another page of the audit: the same
+ * fingerprint (a site-wide result of the scan), or, following the
+ * scanner's site-wide grouping, the same kind of result on at least one of
+ * the same elements, such as a header logo found on every page checked in
+ * the browser.
+ */
+export function sameIssueOn(audit: Audit, page: AuditPage, issue: Issue): Issue | undefined {
+  return matchIssue(pageIssues(audit, page), issue);
+}
+
+/** The result among others that is the same as this one (see sameIssueOn). */
+export function matchIssue(candidates: Issue[], issue: Issue): Issue | undefined {
+  const elements = new Set(issue.nodes.map(elementKey));
+  const kind = kindKey(issue);
+  return candidates.find(
+    (i) =>
+      i.fingerprint === issue.fingerprint ||
+      (kindKey(i) === kind && i.nodes.some((n) => elements.has(elementKey(n)))),
+  );
+}
+
 /**
  * The audit pages an automated result is on: the page it was opened from,
- * and for a site-wide result from a scan, every page linked to a scanned
- * page it was found on, in the audit's order.
+ * and every other page where the same result was found (sameIssueOn), in
+ * the audit's order, so a problem in a shared header is recorded once.
  */
-export function issuePages(
-  audit: Pick<Audit, 'pages'>,
-  issue: Pick<Issue, 'pages'>,
-  pageId: string,
-): string[] {
-  const scanned = new Set(issue.pages ?? []);
+export function issuePages(audit: Audit, issue: Issue, pageId: string): string[] {
   return audit.pages
-    .filter((p) => p.id === pageId || (p.scanPage !== undefined && scanned.has(p.scanPage)))
+    .filter((p) => p.id === pageId || sameIssueOn(audit, p, issue) !== undefined)
     .map((p) => p.id);
+}
+
+/**
+ * A stable identity for a finding, built like the scanner's issue
+ * fingerprints (EXTENSION.md section 5, step 4), so a retest can match it:
+ * the automated result it confirms, when it confirms one; otherwise its
+ * criteria, its first element's normalized selector, and the path of its
+ * first page, or none for a finding on several pages, as for a site-wide
+ * issue.
+ */
+export function findingFingerprint(audit: Audit, finding: Finding): string {
+  if (finding.fromIssue) return finding.fromIssue;
+  const first = audit.pages.find((p) => finding.pageIds.includes(p.id));
+  const siteWide = finding.pageIds.length > 1;
+  return issueFingerprint(
+    'manual',
+    finding.elements[0] ? normalizeSelector(finding.elements[0].selector) : '',
+    'fail',
+    [...finding.criteria].sort(compareCriteria),
+    first ? fingerprintUrl(audit, first) : '',
+    undefined,
+    siteWide,
+  );
 }
 
 /**
@@ -109,9 +167,13 @@ export function parseCriteria(
   return { ids, unknown };
 }
 
-/** The audit with a finding added, or changed when it is already there. */
+/** The audit with a finding added, or changed when it is already there, with its fingerprint. */
 export function saveFinding(audit: Audit, finding: Finding, now: Date = new Date()): Audit {
-  const changed = { ...finding, updatedAt: now.toISOString() };
+  const changed = {
+    ...finding,
+    fingerprint: findingFingerprint(audit, finding),
+    updatedAt: now.toISOString(),
+  };
   const exists = audit.findings.some((f) => f.id === finding.id);
   return {
     ...audit,

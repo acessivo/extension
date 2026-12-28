@@ -2,6 +2,7 @@ import {
   SEVERITY_LABELS,
   clearReview,
   findFinding,
+  matchIssue,
   pageFindings,
   reviewFor,
   setReview,
@@ -45,7 +46,15 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
     ];
   }
   const issues = pageIssues(audit, page);
-  const ctx: ResultContext = { app, audit, page, version: audit.selection.wcagVersion };
+  const ctx: ResultContext = {
+    app,
+    audit,
+    page,
+    version: audit.selection.wcagVersion,
+    others: audit.pages
+      .filter((p) => p.id !== page.id)
+      .map((p) => ({ page: p, issues: pageIssues(audit, p) })),
+  };
   return [
     h(
       'p',
@@ -280,6 +289,8 @@ interface ResultContext {
   audit: Audit;
   page: AuditPage;
   version: WcagVersion;
+  /** The other pages' automated results, to show where else a result was found. */
+  others: { page: AuditPage; issues: Issue[] }[];
 }
 
 const pageViewOf = (ctx: ResultContext, focus?: string): View => ({
@@ -431,6 +442,16 @@ function reviewBlock(ctx: ResultContext, issue: Issue, anchor: string): HTMLElem
   return block;
 }
 
+/** The other pages of the audit where the same result was found, as the scanner groups them. */
+function alsoOn(ctx: ResultContext, issue: Issue): HTMLLIElement | null {
+  const pages = ctx.others.filter((o) => matchIssue(o.issues, issue)).map((o) => o.page.title);
+  if (pages.length === 0) return null;
+  return record(
+    'Also found on',
+    `${pages.join('; ')}. A finding confirmed from it starts on those pages too.`,
+  );
+}
+
 function issueItem(ctx: ResultContext, issue: Issue): HTMLLIElement {
   const anchor = `issue-${issue.fingerprint}`;
   return h(
@@ -455,6 +476,7 @@ function issueItem(ctx: ResultContext, issue: Issue): HTMLLIElement {
             `the scan found the same elements on ${String(issue.pages.length)} pages, such as a header or footer`,
           )
         : null,
+      alsoOn(ctx, issue),
     ),
     h(
       'details',
