@@ -7,7 +7,6 @@ import {
   newAudit,
   normalizeBaseUrl,
   originPatterns,
-  touched,
 } from '../audit/audit.ts';
 import type { Audit } from '../audit/types.ts';
 import { grantedPatterns, removePatterns, requestPatterns } from '../permissions.ts';
@@ -17,6 +16,7 @@ import type { App, Render, View } from './app.ts';
 import { detailsForm } from './details-form.ts';
 import type { DetailsValues } from './details-form.ts';
 import { formatTime, h, record } from './dom.ts';
+import { pagesSection, saveAndShow } from './pages.ts';
 
 export const render: Render = async (app, view) => {
   switch (view.name) {
@@ -123,7 +123,10 @@ function selectionText(audit: Audit): string {
   const { profiles, wcagVersion, level, bestPractices } = audit.selection;
   const names = profiles.map((id) => profile(id)?.name ?? id);
   const wcag = `WCAG ${wcagVersion} ${level}`;
-  const base = names.length > 0 ? `${names.join(', ')} (${wcag})` : wcag;
+  const base =
+    names.length === 0 || (names.length === 1 && names[0] === wcag)
+      ? wcag
+      : `${names.join(', ')} (${wcag})`;
   return bestPractices ? `${base}, with best practices` : base;
 }
 
@@ -144,11 +147,8 @@ async function auditView(app: App, view: Extract<View, { name: 'audit' }>): Prom
       ),
     ];
   }
-  const save = async (changed: Audit, message: string, focus?: string) => {
-    await saveAudit(app.db, touched(changed));
-    await app.show({ name: 'audit', id: changed.id, ...(focus ? { focus } : {}) });
-    app.announce(message);
-  };
+  const save = (changed: Audit, message: string, focus?: string) =>
+    saveAndShow(app, changed, message, focus);
   return [
     h(
       'p',
@@ -158,6 +158,7 @@ async function auditView(app: App, view: Extract<View, { name: 'audit' }>): Prom
     h('h1', {}, auditName(audit)),
     await accessSection(app, audit),
     detailsSection(audit, save),
+    pagesSection(app, audit),
     deleteSection(app, audit),
   ];
 }

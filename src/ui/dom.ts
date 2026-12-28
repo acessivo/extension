@@ -67,3 +67,41 @@ export function found<T extends Element>(el: T | null, what: string): T {
   if (!el) throw new Error(`Missing element: ${what}`);
   return el;
 }
+
+/** Text for screen readers only, such as which item a repeated button is about. */
+export function hidden(text: string): HTMLSpanElement {
+  return h('span', { class: 'visually-hidden' }, text);
+}
+
+/**
+ * Asks the auditor to confirm something in a native modal dialog, which
+ * keeps focus inside it and returns focus where it was when it closes.
+ */
+export function confirmDialog(options: {
+  title: string;
+  text: string;
+  confirm: string;
+  cancel: string;
+}): Promise<boolean> {
+  const titleId = uid('dialog-title');
+  const dialog = h(
+    'dialog',
+    { 'aria-labelledby': titleId },
+    h('h2', { id: titleId }, options.title),
+    h('p', {}, options.text),
+    h(
+      'form',
+      { method: 'dialog', class: 'actions' },
+      h('button', { value: 'confirm' }, options.confirm),
+      h('button', { value: 'cancel', autofocus: true }, options.cancel),
+    ),
+  );
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'confirm');
+    });
+    dialog.showModal();
+  });
+}
