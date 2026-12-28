@@ -1,28 +1,27 @@
+import {
+  SEVERITY_LABELS,
+  clearReview,
+  findFinding,
+  pageFindings,
+  reviewFor,
+  setReview,
+} from '../audit/findings.ts';
 import { GATE_LABELS, findPage, isSignedIn } from '../audit/pages.ts';
 import { addRun, deleteRun, pageIssues, stateTitle } from '../audit/runs.ts';
 import type { Audit, AuditPage, PageRun } from '../audit/types.ts';
+import { highlight } from '../checks/picker.ts';
 import { runChecks } from '../checks/run.ts';
 import { axeRulesData, criterion, criterionName } from '../scanner.ts';
 import type { Issue, WcagVersion } from '../scanner.ts';
 import { getAudit } from '../storage/db.ts';
-import { currentWebPage } from '../tabs.ts';
+import { currentWebPage, samePage } from '../tabs.ts';
 import type { App, View } from './app.ts';
-import { confirmDialog, formatTime, h, hidden, record, uid } from './dom.ts';
+import { confirmDialog, formatTime, h, hidden, record, replace, uid } from './dom.ts';
+import { showErrors } from './details-form.ts';
 import { checklistSection } from './checklist.ts';
 import { saveAndShow } from './pages.ts';
 
 type PageViewState = Extract<View, { name: 'page' }>;
-
-/** Whether a tab shows the page: same origin and path, whatever the fragment. */
-export function samePage(tabUrl: string, pageUrl: string): boolean {
-  try {
-    const a = new URL(tabUrl);
-    const b = new URL(pageUrl);
-    return a.origin === b.origin && a.pathname === b.pathname;
-  } catch {
-    return false;
-  }
-}
 
 /** Step 4 for one page: the automated checks and their results (EXTENSION.md section 5). */
 export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
@@ -44,6 +43,7 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
     ];
   }
   const issues = pageIssues(audit, page);
+  const ctx: ResultContext = { app, audit, page, version: audit.selection.wcagVersion };
   return [
     h(
       'p',
@@ -69,7 +69,8 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
       record('In the sample', page.inSample ? 'yes' : 'no, results kept'),
     ),
     checksSection(app, audit, page),
-    resultsSection(issues, audit.selection.wcagVersion),
+    resultsSection(ctx, issues),
+    findingsSection(ctx),
     checklistSection(app, audit, page, view.focus),
   ];
 }
@@ -253,11 +254,168 @@ function statesText(issue: Issue): string {
     .join(', ');
 }
 
-function issueItem(issue: Issue, version: WcagVersion): HTMLLIElement {
+interface ResultContext {
+  app: App;
+  audit: Audit;
+  page: AuditPage;
+  version: WcagVersion;
+}
+
+const pageViewOf = (ctx: ResultContext, focus?: string): View => ({
+  name: 'page',
+  id: ctx.audit.id,
+  pageId: ctx.page.id,
+  ...(focus ? { focus } : {}),
+});
+
+/** The review of one automated result (EXTENSION.md section 5, step 4). */
+function reviewBlock(ctx: ResultContext, issue: Issue, anchor: string): HTMLElement {
+  const { app, audit, page } = ctx;
+  const block = h('div', { class: 'review' });
+  const review = reviewFor(audit, page.id, issue.fingerprint);
+  const save = async (changed: Audit, message: string) => {
+    await saveAndShow(app, changed, message, pageViewOf(ctx, anchor));
+  };
+  if (review) {
+    const finding = review.findingId ? findFinding(audit, review.findingId) : undefined;
+    const text =
+      review.decision === 'confirmed'
+        ? `confirmed as the finding "${finding?.title ?? 'deleted'}"`
+        : review.decision === 'rejected'
+          ? `rejected as a false positive: ${review.reason}`
+          : `passes${review.reason ? `: ${review.reason}` : ''}`;
+    block.append(
+      h('p', {}, `Your review: ${text}.`),
+      h(
+        'p',
+        {},
+        h(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              void (async () => {
+                const latest = (await getAudit(app.db, audit.id)) ?? audit;
+                await save(
+                  clearReview(latest, page.id, issue.fingerprint),
+                  finding ? 'Review undone. The finding is kept.' : 'Review undone.',
+                );
+              })();
+            },
+          },
+          'Undo review',
+          hidden(` of ${issue.ruleId}`),
+        ),
+      ),
+    );
+    return block;
+  }
+  const decide = (decision: 'rejected' | 'passed') => () => {
+    const id = uid('reason');
+    const reason = h('textarea', { id, rows: 2 });
+    const errorSummary = h('div', { class: 'error-summary', tabindex: -1, hidden: true });
+    const form = h(
+      'form',
+      { novalidate: true },
+      errorSummary,
+      h(
+        'p',
+        { class: 'field' },
+        h(
+          'label',
+          { for: id },
+          decision === 'rejected'
+            ? 'Why it is a false positive (required)'
+            : 'Why it passes (optional)',
+        ),
+        reason,
+      ),
+      h(
+        'p',
+        { class: 'actions' },
+        h('button', { type: 'submit' }, decision === 'rejected' ? 'Reject' : 'Record a pass'),
+        h(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              block.replaceWith(reviewBlock(ctx, issue, anchor));
+            },
+          },
+          'Cancel',
+        ),
+      ),
+    );
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (decision === 'rejected' && !reason.value.trim()) {
+        showErrors(form, errorSummary, [{ id, message: 'Say why it is a false positive.' }]);
+        return;
+      }
+      void (async () => {
+        const latest = (await getAudit(app.db, audit.id)) ?? audit;
+        await save(
+          setReview(latest, {
+            fingerprint: issue.fingerprint,
+            pageId: page.id,
+            decision,
+            reason: reason.value,
+          }),
+          decision === 'rejected' ? 'Rejected as a false positive.' : 'Recorded as passing.',
+        );
+      })();
+    });
+    replace(block, form);
+    reason.focus();
+  };
+  const confirm = () =>
+    void app.show({ name: 'finding', id: audit.id, pageId: page.id, fromIssue: issue.fingerprint });
+  const about = hidden(` ${issue.ruleId}`);
+  block.append(
+    h('p', {}, 'Your review: not reviewed yet.'),
+    h(
+      'p',
+      { class: 'actions' },
+      issue.outcome === 'fail'
+        ? [
+            h(
+              'button',
+              { type: 'button', onclick: confirm },
+              'Confirm as a finding',
+              about.cloneNode(true),
+            ),
+            h(
+              'button',
+              { type: 'button', onclick: decide('rejected') },
+              'Reject',
+              about.cloneNode(true),
+            ),
+          ]
+        : [
+            h(
+              'button',
+              { type: 'button', onclick: confirm },
+              'Fails: record a finding',
+              about.cloneNode(true),
+            ),
+            h(
+              'button',
+              { type: 'button', onclick: decide('passed') },
+              'Passes',
+              about.cloneNode(true),
+            ),
+          ],
+    ),
+  );
+  return block;
+}
+
+function issueItem(ctx: ResultContext, issue: Issue): HTMLLIElement {
+  const anchor = `issue-${issue.fingerprint}`;
   return h(
     'li',
     {},
-    h('h4', {}, issue.help),
+    h('h4', { id: anchor, tabindex: -1 }, issue.help),
     h(
       'ul',
       {},
@@ -265,7 +423,9 @@ function issueItem(issue: Issue, version: WcagVersion): HTMLLIElement {
         'Rule',
         h('a', { href: issue.helpUrl, target: '_blank', rel: 'noreferrer' }, issue.ruleId),
       ),
-      issue.criteria.length > 0 ? record('Criteria', criteriaText(issue.criteria, version)) : null,
+      issue.criteria.length > 0
+        ? record('Criteria', criteriaText(issue.criteria, ctx.version))
+        : null,
       record('Impact', issue.impact ?? 'not given'),
       record('Found in', statesText(issue)),
     ),
@@ -291,19 +451,49 @@ function issueItem(issue: Issue, version: WcagVersion): HTMLLIElement {
               record('What to fix', n.summary),
             ),
             h('pre', {}, h('code', {}, n.html)),
+            h(
+              'p',
+              {},
+              h(
+                'button',
+                {
+                  type: 'button',
+                  onclick: () => {
+                    void (async () => {
+                      const tab = await currentWebPage();
+                      if (!tab || !samePage(tab.url, ctx.page.url)) {
+                        ctx.app.announce(`Open ${ctx.page.url} in a tab first.`);
+                        return;
+                      }
+                      const result = await highlight(tab.tabId, n.selector).catch(
+                        (error: unknown) => ({
+                          error: error instanceof Error ? error.message : String(error),
+                        }),
+                      );
+                      ctx.app.announce('error' in result ? result.error : 'Outlined on the page.');
+                    })();
+                  },
+                },
+                'Show on the page',
+                hidden(` ${n.selector}`),
+              ),
+            ),
           ),
         ),
       ),
     ),
+    issue.bestPractice ? null : reviewBlock(ctx, issue, anchor),
   );
 }
 
-function resultsSection(issues: Issue[], version: WcagVersion): HTMLElement {
+function resultsSection(ctx: ResultContext, issues: Issue[]): HTMLElement {
   const groups: [string, Issue[]][] = [
     ['Failures', issues.filter((i) => !i.bestPractice && i.outcome === 'fail')],
     ['Needs review', issues.filter((i) => !i.bestPractice && i.outcome === 'needs-review')],
     ['Best practices', issues.filter((i) => i.bestPractice)],
   ];
+  const wcag = issues.filter((i) => !i.bestPractice);
+  const reviewed = wcag.filter((i) => reviewFor(ctx.audit, ctx.page.id, i.fingerprint)).length;
   return h(
     'section',
     { 'aria-labelledby': 'results' },
@@ -314,16 +504,79 @@ function resultsSection(issues: Issue[], version: WcagVersion): HTMLElement {
           {},
           'No automated results yet. Run the checks above. No results never means the page passes.',
         )
-      : groups
-          .filter(([, list]) => list.length > 0)
-          .map(([name, list]) => [
-            h('h3', {}, `${name} (${String(list.length)})`),
+      : [
+          h(
+            'p',
+            {},
+            `Reviewed: ${String(reviewed)} of ${String(wcag.length)}. Confirm each failure as a finding or reject it, and decide each item to review. Best practices are outside WCAG and are not reviewed.`,
+          ),
+          ...groups
+            .filter(([, list]) => list.length > 0)
+            .flatMap(([name, list]) => [
+              h('h3', {}, `${name} (${String(list.length)})`),
+              h(
+                'ul',
+                { class: 'issues' },
+                list.map((i) => issueItem(ctx, i)),
+              ),
+            ]),
+        ],
+  );
+}
+
+function findingsSection(ctx: ResultContext): HTMLElement {
+  const { app, audit, page } = ctx;
+  const findings = pageFindings(audit, page.id);
+  return h(
+    'section',
+    { 'aria-labelledby': 'findings' },
+    h('h2', { id: 'findings' }, 'Findings'),
+    findings.length === 0
+      ? h('p', {}, 'No findings on this page yet.')
+      : h(
+          'ul',
+          { class: 'findings' },
+          findings.map((f) =>
             h(
-              'ul',
-              { class: 'issues' },
-              list.map((i) => issueItem(i, version)),
+              'li',
+              {},
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'link',
+                  onclick: () =>
+                    void app.show({
+                      name: 'finding',
+                      id: audit.id,
+                      pageId: page.id,
+                      findingId: f.id,
+                    }),
+                },
+                f.title,
+              ),
+              h(
+                'ul',
+                {},
+                record('Criteria', f.criteria.join(', ')),
+                record('Severity', SEVERITY_LABELS[f.severity]),
+                f.pageIds.length > 1 ? record('Pages', String(f.pageIds.length)) : null,
+                record('Elements', String(f.elements.length)),
+              ),
             ),
-          ])
-          .flat(),
+          ),
+        ),
+    h(
+      'p',
+      {},
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () => void app.show({ name: 'finding', id: audit.id, pageId: page.id }),
+        },
+        'Record a finding',
+      ),
+    ),
   );
 }

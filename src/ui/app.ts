@@ -6,7 +6,17 @@ export type View =
   | { name: 'list' }
   | { name: 'new' }
   | { name: 'audit'; id: string; focus?: string }
-  | { name: 'page'; id: string; pageId: string; focus?: string };
+  | { name: 'page'; id: string; pageId: string; focus?: string }
+  | {
+      name: 'finding';
+      id: string;
+      pageId: string;
+      findingId?: string;
+      /** The fingerprint of the automated result it confirms. */
+      fromIssue?: string;
+      /** A criterion to start with. */
+      criterion?: string;
+    };
 
 export interface App {
   db: Db;

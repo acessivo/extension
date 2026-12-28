@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 
+import { redactSnippet } from '../audit/redact.ts';
 import { stateFromLabel } from '../audit/runs.ts';
 import type { AuditSelection, PageRun } from '../audit/types.ts';
 import {
@@ -67,7 +68,11 @@ export function toRun(options: {
     title: env.title,
     engine: { name: AXE_ENGINE, version: result.axeVersion, rulesRun: rules.length },
     applied: rules.filter((r) => !inapplicable.has(r)),
-    issues: toPageIssues(result),
+    // The scanner's redaction, plus form field values (EXTENSION.md section 10).
+    issues: toPageIssues(result).map((issue) => ({
+      ...issue,
+      nodes: issue.nodes.map((n) => ({ ...n, html: redactSnippet(n.html) })),
+    })),
     framesNotChecked: [...new Set(options.frames.sources)]
       .filter((src) => !reached.has(src))
       .map((url) => ({

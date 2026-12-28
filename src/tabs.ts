@@ -28,3 +28,14 @@ export async function currentWebPage(): Promise<TabPage | undefined> {
     ? { tabId: last.id, url: last.url, title: last.title ?? '' }
     : undefined;
 }
+
+/** Whether a tab shows the page: same origin and path, whatever the fragment. */
+export function samePage(tabUrl: string, pageUrl: string): boolean {
+  try {
+    const a = new URL(tabUrl);
+    const b = new URL(pageUrl);
+    return a.origin === b.origin && a.pathname === b.pathname;
+  } catch {
+    return false;
+  }
+}
