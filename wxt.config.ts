@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig } from 'wxt';
 
 // One code base for Chrome, Edge and Firefox, all on Manifest V3
@@ -8,6 +10,20 @@ export default defineConfig({
   outDir: '.output',
   imports: false,
   manifestVersion: 3,
+  hooks: {
+    // axe-core is injected into the audited page as a file, as Manifest V3
+    // allows no code from strings. It is the version the scanner pins
+    // (EXTENSION.md section 6), copied unmodified with its licence notice.
+    'build:publicAssets': (_wxt, files) => {
+      files.push({
+        absoluteSrc: fileURLToPath(import.meta.resolve('axe-core/axe.min.js')),
+        relativeDest: 'axe.min.js',
+      });
+    },
+    'prepare:publicPaths': (_wxt, paths) => {
+      paths.push('axe.min.js');
+    },
+  },
   manifest: ({ browser, mode }) => ({
     name: 'Acessivo Audit',
     description:
@@ -22,7 +38,7 @@ export default defineConfig({
     ...(mode === 'e2e' ? { host_permissions: ['http://127.0.0.1/*'] } : {}),
     ...(browser === 'firefox'
       ? {
-          permissions: ['unlimitedStorage', 'activeTab'],
+          permissions: ['unlimitedStorage', 'activeTab', 'scripting'],
           browser_specific_settings: {
             gecko: {
               id: 'audit@acessivo.com',
@@ -33,6 +49,6 @@ export default defineConfig({
             },
           },
         }
-      : { permissions: ['sidePanel', 'unlimitedStorage', 'activeTab'] }),
+      : { permissions: ['sidePanel', 'unlimitedStorage', 'activeTab', 'scripting'] }),
   }),
 });

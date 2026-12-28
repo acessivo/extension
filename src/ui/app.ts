@@ -3,7 +3,10 @@ import { h, replace } from './dom.ts';
 
 /** The screens of the side panel. */
 export type View =
-  { name: 'list' } | { name: 'new' } | { name: 'audit'; id: string; focus?: string };
+  | { name: 'list' }
+  | { name: 'new' }
+  | { name: 'audit'; id: string; focus?: string }
+  | { name: 'page'; id: string; pageId: string; focus?: string };
 
 export interface App {
   db: Db;
@@ -38,8 +41,7 @@ export function startApp(options: {
         ? `${heading.textContent} - Acessivo Audit`
         : 'Acessivo Audit';
       const target =
-        (view.name === 'audit' && view.focus ? document.getElementById(view.focus) : null) ??
-        heading;
+        ('focus' in view && view.focus ? document.getElementById(view.focus) : null) ?? heading;
       if (target) {
         if (!target.hasAttribute('tabindex') && !isFocusable(target))
           target.setAttribute('tabindex', '-1');

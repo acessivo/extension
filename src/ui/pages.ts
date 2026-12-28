@@ -11,18 +11,25 @@ import { PAGE_GATES, SAMPLE_REASONS } from '../audit/types.ts';
 import type { Audit, AuditPage, PageGate, SampleReason } from '../audit/types.ts';
 import { saveAudit } from '../storage/db.ts';
 import { currentWebPage } from '../tabs.ts';
-import type { App } from './app.ts';
+import type { App, View } from './app.ts';
 import { confirmDialog, formatTime, h, hidden, record, uid } from './dom.ts';
 
-/** Saves the audit, shows it again with focus on the element with the id, and says what changed. */
+/**
+ * Saves the audit, shows a screen (the audit, with focus on the element
+ * with the id, unless another view is given) and says what changed.
+ */
 export async function saveAndShow(
   app: App,
   audit: Audit,
   message: string,
-  focus?: string,
+  focus?: string | View,
 ): Promise<void> {
   await saveAudit(app.db, touched(audit));
-  await app.show({ name: 'audit', id: audit.id, ...(focus ? { focus } : {}) });
+  await app.show(
+    typeof focus === 'object'
+      ? focus
+      : { name: 'audit', id: audit.id, ...(focus ? { focus } : {}) },
+  );
   app.announce(message);
 }
 
@@ -150,6 +157,15 @@ function pageItem(app: App, audit: Audit, page: AuditPage): HTMLLIElement {
       h(
         'p',
         { class: 'actions' },
+        h(
+          'button',
+          {
+            type: 'button',
+            onclick: () => void app.show({ name: 'page', id: audit.id, pageId: page.id }),
+          },
+          'Evaluate',
+          hidden(` ${page.title}`),
+        ),
         h('button', { type: 'button', onclick: edit }, 'Edit page', hidden(` ${page.title}`)),
       ),
     );

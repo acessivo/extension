@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
 import { chromium } from 'playwright';
 import type { BrowserContext, Page, Worker } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FIXTURE_PASSWORD, FIXTURE_USER, startFixtureServer } from '../../fixtures/server.ts';
 import type { FixtureServer } from '../../fixtures/server.ts';
-import { axeFailures, extensionDir, knownPages, readManifest } from './helpers.ts';
+import { axeFailures, extensionDir, knownPages, readManifest, root } from './helpers.ts';
 
 // Loads the end-to-end build of the Chrome extension (npm run build:e2e)
 // into Chromium, the way a user loads an unpacked extension, and audits the
@@ -73,10 +76,25 @@ describe('the Chrome build', () => {
   it('asks for no host access at install, only optional access asked at run time', () => {
     const manifest = readManifest('chrome');
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.permissions).toEqual(['sidePanel', 'unlimitedStorage', 'activeTab']);
+    expect(manifest.permissions).toEqual([
+      'sidePanel',
+      'unlimitedStorage',
+      'activeTab',
+      'scripting',
+    ]);
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
     expect(manifest.side_panel).toEqual({ default_path: 'sidepanel.html' });
+  });
+
+  it('bundles the axe-core version the scanner pins, unmodified', () => {
+    const bundled = readFileSync(
+      new URL('axe.min.js', pathToFileURL(extensionDir('chrome'))),
+      'utf8',
+    );
+    const original = readFileSync(new URL('node_modules/axe-core/axe.min.js', root), 'utf8');
+    expect(bundled).toBe(original);
+    expect(bundled).toMatch(/^\/\*! axe v4\.14\.1/);
   });
 
   it('starts its service worker', () => {
@@ -252,6 +270,88 @@ describe('pages and the sample', () => {
     await expect.poll(() => panel.getByRole('status').textContent()).toBe('Deleted Fixture Shop.');
     await expect.poll(() => panel.locator('.pages > li').count()).toBe(1);
 
+    await panel.close();
+    await site.close();
+  });
+});
+
+describe('automated checks in the page', () => {
+  it('finds the known issues on public and signed-in pages, as the scanner would', async () => {
+    const site = await context.newPage();
+    await site.goto(`${server.url}/`);
+    const panel = await openPanel();
+    await startAudit(panel, 'Checks test');
+    const heading = panel.getByRole('heading', { level: 1 });
+
+    for (const known of knownPages.filter((p) => p.failures.length > 0)) {
+      if (known.signedIn) await signIn(site);
+      await site.goto(`${server.url}${known.path}`);
+      await useTab(site, panel);
+      if (known.signedIn) await panel.getByLabel('Needs a sign-in').check();
+      await panel.getByRole('button', { name: 'Add this page' }).click();
+      const title = await site.title();
+      await panel.getByRole('button', { name: `Evaluate ${title}` }).click();
+      await expect.poll(() => heading.textContent()).toBe(title);
+
+      await panel.getByRole('button', { name: 'Run automated checks on this page' }).click();
+      await expect
+        .poll(() => panel.getByRole('status').textContent())
+        .toMatch(
+          new RegExp(
+            `^Checks done: ${String(known.failures.length)} failures? and \\d+ items? to review\\.$`,
+          ),
+        );
+      const results = panel.getByRole('heading', { level: 2, name: 'Automated results' });
+      await expect.poll(() => results.evaluate((el) => el === document.activeElement)).toBe(true);
+      const failures = panel.locator('section', { has: results }).locator('ul.issues').first();
+      const rules = await failures
+        .locator(':scope > li')
+        .evaluateAll((items) => items.map((li) => li.querySelector('a')?.textContent ?? ''));
+      expect(rules.sort(), known.path).toEqual(known.failures);
+      await expect
+        .poll(() =>
+          panel
+            .getByText(`Signed in: ${known.signedIn ? 'yes, in your own session' : 'no'}`)
+            .count(),
+        )
+        .toBe(1);
+      await expect.poll(() => panel.getByText('Zoom: 100%').count()).toBe(1);
+      expect(await axeFailures(panel), known.path).toEqual([]);
+
+      // A second set-up of the same page is kept as its own run.
+      await panel.getByLabel('What you set up (optional)').fill('Menu expanded');
+      await panel.getByRole('button', { name: 'Run automated checks on this page' }).click();
+      await expect
+        .poll(() =>
+          panel.getByRole('heading', { level: 3, name: 'In the browser, Menu expanded' }).count(),
+        )
+        .toBe(1);
+      await expect
+        .poll(() => panel.getByText('Found in: the page as it loaded, menu expanded').count())
+        .toBeGreaterThan(0);
+
+      await panel.getByRole('button', { name: 'Back to the audit' }).click();
+      await expect.poll(() => heading.textContent()).toBe('Checks test');
+    }
+    await panel.close();
+    await site.close();
+  });
+
+  it('refuses to run when the tab shows another page', async () => {
+    const site = await context.newPage();
+    await site.goto(`${server.url}/`);
+    const panel = await openPanel();
+    await startAudit(panel, 'Wrong tab test');
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await panel.getByRole('button', { name: 'Evaluate Fixture Shop' }).click();
+    await site.goto(`${server.url}/sign-in`);
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Run automated checks on this page' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toMatch(/^The tab in front of you shows .*\/sign-in\. Open .* first/);
+    await expect.poll(() => panel.getByText('No checks run on this page yet.').count()).toBe(1);
     await panel.close();
     await site.close();
   });
