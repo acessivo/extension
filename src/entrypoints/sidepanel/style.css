@@ -175,3 +175,34 @@ summary {
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
 }
+
+dialog.redact {
+  width: min(100% - 2rem, 60rem);
+  max-height: calc(100% - 2rem);
+  box-sizing: border-box;
+}
+
+.redact-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--muted);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.screenshots {
+  list-style: none;
+  padding: 0;
+}
+
+.screenshots > li {
+  margin-bottom: 1rem;
+}
+
+.screenshots img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--muted);
+}

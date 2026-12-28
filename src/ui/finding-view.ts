@@ -21,12 +21,13 @@ import {
 } from '../checks/picker.ts';
 import type { PickOutcome } from '../checks/picker.ts';
 import { IMPACTS } from '../scanner.ts';
-import { getAudit } from '../storage/db.ts';
+import { deleteCaptures, deleteEvidenceList, getAudit, saveEvidence } from '../storage/db.ts';
 import { currentWebPage, samePage } from '../tabs.ts';
 import type { App, View } from './app.ts';
 import { showErrors } from './details-form.ts';
 import { confirmDialog, h, hidden, record, replace, uid } from './dom.ts';
 import { saveAndShow } from './pages.ts';
+import { screenshotsSection } from './screenshots.ts';
 
 type FindingViewState = Extract<View, { name: 'finding' }>;
 
@@ -67,6 +68,7 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
   }
   const isNew = !audit.findings.some((f) => f.id === finding.id);
   const elements: PickedElement[] = [...finding.elements];
+  const screenshots = await screenshotsSection(app, { evidence: finding.evidence });
 
   const field = (label: string, value: string, options: { hint?: string; area?: boolean } = {}) => {
     const id = uid('finding');
@@ -340,6 +342,7 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
         h('button', { type: 'button', onclick: move('next') }, 'Next'),
       ),
     ),
+    screenshots.nodes,
     h('h2', {}, 'Details'),
     description.p,
     userImpact.p,
@@ -367,6 +370,7 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
                 }).then(async (yes) => {
                   if (!yes) return;
                   const latest = (await getAudit(app.db, audit.id)) ?? audit;
+                  await deleteEvidenceList(app.db, findFinding(latest, finding.id)?.evidence ?? []);
                   await saveAndShow(
                     app,
                     deleteFinding(latest, finding.id),
@@ -404,6 +408,7 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
     showErrors(form, errorSummary, errors);
     if (errors.length > 0) return;
     const chosen = IMPACTS.find((i) => i === severity.value) ?? 'serious';
+    const shots = screenshots.changes();
     const changed: Finding = {
       ...finding,
       title: title.control.value.trim(),
@@ -417,8 +422,12 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
       steps: steps.control.value.trim(),
       recommendation: recommendation.control.value.trim(),
       transcript: transcript.control.value.trim(),
+      evidence: shots.ids,
     };
     void (async () => {
+      for (const e of shots.added) await saveEvidence(app.db, { ...e, auditId: audit.id });
+      await deleteEvidenceList(app.db, shots.removed);
+      await deleteCaptures(app.db, shots.usedCaptures);
       let latest = saveFinding((await getAudit(app.db, audit.id)) ?? audit, changed);
       if (changed.fromIssue && isNew) {
         latest = setReview(latest, {

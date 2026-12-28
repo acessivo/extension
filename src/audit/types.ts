@@ -188,4 +188,23 @@ export interface Evidence {
   createdAt: string;
   /** The screenshot passed through the redaction step. */
   redacted: boolean;
+  /** What the screenshot shows, written by the auditor: its text alternative in the report. */
+  caption?: string;
+  /** The page it was taken from, when it was taken in the browser. */
+  url?: string;
+}
+
+/**
+ * A screenshot of the visible tab, taken with the keyboard shortcut or the
+ * page's context menu (EXTENSION.md section 8), waiting in the browser until
+ * the auditor attaches it to a finding, through the redaction step, or
+ * discards it. It belongs to no audit yet.
+ */
+export interface Capture {
+  id: string;
+  type: string;
+  data: Blob;
+  url: string;
+  title: string;
+  takenAt: string;
 }

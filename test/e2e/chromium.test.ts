@@ -83,6 +83,7 @@ describe('the Chrome build', () => {
       'unlimitedStorage',
       'activeTab',
       'scripting',
+      'contextMenus',
     ]);
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
@@ -532,6 +533,157 @@ describe('findings and reviews', () => {
       .poll(() => panel.getByRole('region', { name: 'Findings' }).locator('.findings > li').count())
       .toBe(2);
     expect(await axeFailures(panel)).toEqual([]);
+    await panel.close();
+    await site.close();
+  });
+});
+
+describe('screenshots', () => {
+  it('offers a keyboard shortcut for screenshots, which grants activeTab', () => {
+    const manifest = readManifest('chrome') as { commands?: Record<string, unknown> };
+    expect(manifest.commands).toEqual({
+      'take-screenshot': {
+        suggested_key: { default: 'Alt+Shift+S' },
+        description: 'Take a screenshot of the page for the audit',
+      },
+    });
+  });
+
+  it('attaches screenshots to a finding through the redaction step', async () => {
+    const site = await context.newPage();
+    await site.goto(`${server.url}/`);
+    const file = join(mkdtempSync(join(tmpdir(), 'acessivo-audit-')), 'home.png');
+    await site.screenshot({ path: file });
+    const panel = await openPanel();
+    await startAudit(panel, 'Screenshots test');
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Add this page' }).click();
+    await panel.getByRole('button', { name: /^Evaluate / }).click();
+    await panel.getByRole('button', { name: 'Record a finding', exact: true }).click();
+    const heading = panel.getByRole('heading', { level: 1 });
+    await expect.poll(() => heading.textContent()).toBe('New finding');
+    await panel.getByLabel('Title (required)').fill('The banner image has no text alternative');
+    await panel.getByLabel('Success criteria (required)').fill('1.1.1');
+    expect(await panel.getByText('No screenshots on this finding yet.').count()).toBe(1);
+    await expect.poll(() => panel.getByText(/press Alt\+Shift\+S, or right-click/).count()).toBe(1);
+
+    // An image file goes through the redaction step first.
+    await panel.getByLabel('Image files').setInputFiles(file);
+    const dialog = panel.getByRole('dialog', { name: 'Black out personal data' });
+    await expect.poll(() => dialog.count()).toBe(1);
+    expect(await axeFailures(panel)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Add a box' }).click();
+    await expect
+      .poll(() => dialog.getByRole('status').textContent())
+      .toBe('Added. Box 1: 38% from the left, 45% from the top, 25% wide, 10% tall.');
+    // The screenshot has focus: arrows move the box, Shift and arrows resize it.
+    await panel.keyboard.press('ArrowRight');
+    await panel.keyboard.press('Shift+ArrowDown');
+    await expect
+      .poll(() => dialog.getByRole('status').textContent())
+      .toBe('Box 1: 40% from the left, 45% from the top, 25% wide, 12% tall');
+    // A description is required.
+    await dialog.getByRole('button', { name: 'Save screenshot' }).click();
+    await expect
+      .poll(() => dialog.getByText('Error: describe what the screenshot shows.').isVisible())
+      .toBe(true);
+    await dialog
+      .getByLabel('What the screenshot shows (required)')
+      .fill('The home page, with the banner image.');
+    await dialog.getByRole('button', { name: 'Save screenshot' }).click();
+    await expect.poll(() => dialog.count()).toBe(0);
+    await expect
+      .poll(() => panel.getByRole('img', { name: 'The home page, with the banner image.' }).count())
+      .toBe(1);
+    // The box is burnt into the saved image: its middle is black.
+    const middle = await panel
+      .getByRole('img', { name: 'The home page, with the banner image.' })
+      .evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0);
+        const x = Math.round(img.naturalWidth * 0.52);
+        const y = Math.round(img.naturalHeight * 0.5);
+        return [...(ctx?.getImageData(x, y, 1, 1).data ?? [])];
+      });
+    expect(middle).toEqual([0, 0, 0, 255]);
+
+    // A screenshot taken from the page with the shortcut or the context
+    // menu waits until it is attached. Tests cannot press the browser's
+    // shortcuts, so one is stored the way the background stores it.
+    const png = readFileSync(file).toString('base64');
+    await worker.evaluate(
+      async ({ png, url }) => {
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open('acessivo-audit');
+          open.onsuccess = () => {
+            resolve(open.result);
+          };
+          open.onerror = () => {
+            reject(new Error('Could not open the database.'));
+          };
+        });
+        await new Promise<void>((resolve) => {
+          const tx = db.transaction('captures', 'readwrite');
+          tx.objectStore('captures').put({
+            id: 'capture-1',
+            type: 'image/png',
+            data: new Blob([bytes], { type: 'image/png' }),
+            url,
+            title: 'Fixture Shop',
+            takenAt: new Date().toISOString(),
+          });
+          tx.oncomplete = () => {
+            resolve();
+          };
+        });
+        db.close();
+        const { runtime } = (
+          globalThis as unknown as {
+            chrome: { runtime: { sendMessage(message: unknown): Promise<unknown> } };
+          }
+        ).chrome;
+        await runtime.sendMessage({ type: 'capture-added', id: 'capture-1' });
+      },
+      { png, url: `${server.url}/` },
+    );
+    await expect
+      .poll(() => panel.getByRole('status').first().textContent())
+      .toBe('Screenshot taken. It is waiting under Screenshots in this finding.');
+    await panel.getByRole('button', { name: 'Black out and attach waiting screenshot 1' }).click();
+    await dialog
+      .getByLabel('What the screenshot shows (required)')
+      .fill('The home page again, nothing to hide.');
+    await dialog.getByRole('button', { name: 'Save screenshot' }).click();
+    await expect.poll(() => panel.locator('.screenshots img[alt^="The home"]').count()).toBe(2);
+    expect(await panel.getByText('No screenshots waiting.').count()).toBe(1);
+    expect(await axeFailures(panel)).toEqual([]);
+
+    await panel.getByRole('button', { name: 'Save finding' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').first().textContent())
+      .toBe('Finding saved. Recorded as fail on this page: 1.1.1.');
+
+    // Kept with the finding, and removed with it.
+    await panel
+      .getByRole('button', { name: /The banner image has no text alternative/ })
+      .first()
+      .click();
+    await expect
+      .poll(() => panel.getByRole('img', { name: 'The home page again, nothing to hide.' }).count())
+      .toBe(1);
+    await panel.getByRole('button', { name: 'Remove screenshot 1' }).click();
+    await panel.getByRole('button', { name: 'Save finding' }).click();
+    await expect.poll(() => panel.getByRole('status').first().textContent()).toBe('Finding saved.');
+    await panel
+      .getByRole('button', { name: /The banner image has no text alternative/ })
+      .first()
+      .click();
+    await expect.poll(() => panel.locator('.screenshots img').count()).toBe(1);
     await panel.close();
     await site.close();
   });

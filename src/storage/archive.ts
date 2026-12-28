@@ -31,6 +31,8 @@ interface EvidenceEntry {
   type: string;
   createdAt: string;
   redacted: boolean;
+  caption?: string;
+  url?: string;
 }
 
 /** A file name for the archive: the audit's name and date, in lower case words. */
@@ -77,6 +79,8 @@ export async function exportArchive(
       type: item.type,
       createdAt: item.createdAt,
       redacted: item.redacted,
+      ...(item.caption !== undefined ? { caption: item.caption } : {}),
+      ...(item.url !== undefined ? { url: item.url } : {}),
     });
   }
   files['audit.json'] = strToU8(`${JSON.stringify(audit, null, 2)}\n`);
@@ -158,6 +162,8 @@ export function importArchive(bytes: Uint8Array): ImportedArchive {
       data: new Blob([new Uint8Array(data)], { type }),
       createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString(),
       redacted: entry.redacted === true,
+      ...(typeof entry.caption === 'string' ? { caption: entry.caption } : {}),
+      ...(typeof entry.url === 'string' ? { url: entry.url } : {}),
     });
   }
   return { audit, evidence };

@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from 'wxt';
 
+import { CAPTURE_COMMAND, CAPTURE_SHORTCUT } from './src/tools/capture.ts';
+
 // One code base for Chrome, Edge and Firefox, all on Manifest V3
 // (EXTENSION.md section 9). Permissions are added only when a feature uses
 // them, so the store listings show the shortest possible warning.
@@ -30,6 +32,15 @@ export default defineConfig({
       'Guides a manual accessibility audit in your own browser, including pages behind a sign-in, and writes the report.',
     homepage_url: 'https://acessivo.com',
     action: { default_title: 'Open Acessivo Audit' },
+    // Screenshots are taken with this shortcut or the page's context menu,
+    // as both grant activeTab, which captureVisibleTab needs (EXTENSION.md
+    // milestone 1 notes).
+    commands: {
+      [CAPTURE_COMMAND]: {
+        suggested_key: { default: CAPTURE_SHORTCUT },
+        description: 'Take a screenshot of the page for the audit',
+      },
+    },
     // Host access is asked for at run time, per audit, for its sites only.
     optional_host_permissions: ['http://*/*', 'https://*/*'],
     // The end-to-end test build only (npm run build:e2e): browsers cannot
@@ -38,7 +49,7 @@ export default defineConfig({
     ...(mode === 'e2e' ? { host_permissions: ['http://127.0.0.1/*'] } : {}),
     ...(browser === 'firefox'
       ? {
-          permissions: ['unlimitedStorage', 'activeTab', 'scripting'],
+          permissions: ['unlimitedStorage', 'activeTab', 'scripting', 'contextMenus'],
           browser_specific_settings: {
             gecko: {
               id: 'audit@acessivo.com',
@@ -49,6 +60,8 @@ export default defineConfig({
             },
           },
         }
-      : { permissions: ['sidePanel', 'unlimitedStorage', 'activeTab', 'scripting'] }),
+      : {
+          permissions: ['sidePanel', 'unlimitedStorage', 'activeTab', 'scripting', 'contextMenus'],
+        }),
   }),
 });

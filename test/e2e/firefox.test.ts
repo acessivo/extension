@@ -32,8 +32,14 @@ describe('the Firefox build', () => {
   it('uses the sidebar, the add-on id and declares that it collects no data', () => {
     const manifest = readManifest('firefox');
     expect(manifest.manifest_version).toBe(3);
+    expect(manifest.permissions).toEqual([
+      'unlimitedStorage',
+      'activeTab',
+      'scripting',
+      'contextMenus',
+    ]);
+    expect(manifest.commands).toHaveProperty('take-screenshot');
     expect(manifest.sidebar_action).toMatchObject({ default_panel: 'sidepanel.html' });
-    expect(manifest.permissions).toEqual(['unlimitedStorage', 'activeTab', 'scripting']);
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
     expect(manifest.browser_specific_settings).toEqual({

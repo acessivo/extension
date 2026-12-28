@@ -33,6 +33,8 @@ const evidence: Evidence[] = [
     data: new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
     createdAt: '2026-12-28T00:00:00.000Z',
     redacted: true,
+    caption: 'The account page, with the address blacked out.',
+    url: 'http://127.0.0.1:4174/account',
   },
 ];
 
@@ -47,7 +49,13 @@ describe('audit archives', () => {
     const back = importArchive(bytes);
     expect(back.audit).toEqual(original);
     expect(back.evidence).toHaveLength(1);
-    expect(back.evidence[0]).toMatchObject({ id: 'e1', type: 'image/png', redacted: true });
+    expect(back.evidence[0]).toMatchObject({
+      id: 'e1',
+      type: 'image/png',
+      redacted: true,
+      caption: 'The account page, with the address blacked out.',
+      url: 'http://127.0.0.1:4174/account',
+    });
     expect([...new Uint8Array(await back.evidence[0]!.data.arrayBuffer())]).toEqual([
       137, 80, 78, 71,
     ]);
