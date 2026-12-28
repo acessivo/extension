@@ -6,6 +6,7 @@ import {
   findFinding,
   findingFromIssue,
   parseCriteria,
+  sameIssueOn,
   saveFinding,
   setReview,
 } from '../audit/findings.ts';
@@ -438,16 +439,14 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
       await deleteCaptures(app.db, shots.usedCaptures);
       let latest = saveFinding((await getAudit(app.db, audit.id)) ?? audit, changed);
       if (changed.fromIssue && isNew) {
-        // A site-wide result is confirmed on every chosen page it is on.
-        const fingerprint = changed.fromIssue;
-        const on = pageIds.filter((id) => {
-          const p = findPage(latest, id);
-          return (
-            id === page.id ||
-            (p !== undefined && pageIssues(latest, p).some((i) => i.fingerprint === fingerprint))
-          );
-        });
-        for (const pageId of on)
+        // A result found on several pages is confirmed on every chosen
+        // page it is on, under each page's own fingerprint.
+        const source = pageIssues(latest, page).find((i) => i.fingerprint === changed.fromIssue);
+        for (const pageId of pageIds) {
+          const p = findPage(latest, pageId);
+          const same = p && source ? sameIssueOn(latest, p, source) : undefined;
+          const fingerprint = pageId === page.id ? changed.fromIssue : same?.fingerprint;
+          if (fingerprint === undefined) continue;
           latest = setReview(latest, {
             fingerprint,
             pageId,
@@ -455,6 +454,7 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
             reason: '',
             findingId: changed.id,
           });
+        }
       }
       // A finding on a page fails its criteria there, unless the auditor
       // already recorded a result.
