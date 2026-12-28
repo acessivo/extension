@@ -16,6 +16,7 @@ import type { App, Render, View } from './app.ts';
 import { detailsForm } from './details-form.ts';
 import type { DetailsValues } from './details-form.ts';
 import { formatTime, h, record } from './dom.ts';
+import { pageView } from './page-view.ts';
 import { pagesSection, saveAndShow } from './pages.ts';
 
 export const render: Render = async (app, view) => {
@@ -26,6 +27,8 @@ export const render: Render = async (app, view) => {
       return newView(app);
     case 'audit':
       return auditView(app, view);
+    case 'page':
+      return pageView(app, view);
   }
 };
 

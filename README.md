@@ -7,7 +7,7 @@ A browser extension for Chrome, Edge and Firefox that guides a manual accessibil
 
 Everything stays on your computer: no account, no server, no telemetry. See the [privacy policy](PRIVACY.md).
 
-Status: early development, not yet published in the browser stores. This version keeps audits and their details in your browser; checking pages and recording findings follow (see the [changelog](CHANGELOG.md)).
+Status: early development, not yet published in the browser stores. This version keeps audits, their pages and the automated checks run in them in your browser; the manual checklist and findings follow (see the [changelog](CHANGELOG.md)).
 
 ## Try it from source
 
@@ -32,6 +32,7 @@ The extension asks for no access to any site when it is installed. It asks for a
 - Side panel (Chrome and Edge): the audit interface.
 - Unlimited storage: audits and their screenshots are kept in the browser on your computer, and can grow beyond the usual storage limit.
 - Active tab: to suggest the site in front of you when you start an audit.
+- Scripting: to run the automated checks (axe-core) and read the page inventory in a page of an audit's sites, when you ask for it. They run apart from the page's own scripts and only read the page.
 
 ## Responsible use
 

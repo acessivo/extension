@@ -33,6 +33,11 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.browser, ...globals.webextensions } },
   },
   {
+    // Tests may assert that what they just built is there.
+    files: ['**/*.test.ts', 'test/**'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+  {
     files: ['**/*.mjs', '**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
   },
