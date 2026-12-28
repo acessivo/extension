@@ -7,7 +7,7 @@ A browser extension for Chrome, Edge and Firefox that guides a manual accessibil
 
 Everything stays on your computer: no account, no server, no telemetry. See the [privacy policy](PRIVACY.md).
 
-Status: early development, not yet published in the browser stores. This version keeps audits, their pages and the automated checks run in them in your browser; the manual checklist and findings follow (see the [changelog](CHANGELOG.md)).
+Status: early development, not yet published in the browser stores. This version keeps audits in your browser: their pages, automated checks, checklist, findings and reviews, with export and import as zip files; reports follow (see the [changelog](CHANGELOG.md)).
 
 ## Try it from source
 

@@ -14,6 +14,7 @@ import { SEVERITY_LABELS } from '../audit/findings.ts';
 import { SCANNER_VERSION, compareCriteria, profile } from '../scanner.ts';
 import { deleteAudit, getAudit, listAudits, saveAudit } from '../storage/db.ts';
 import type { App, Render, View } from './app.ts';
+import { exportSection, importSection } from './archive.ts';
 import { detailsForm } from './details-form.ts';
 import type { DetailsValues } from './details-form.ts';
 import { formatTime, h, record } from './dom.ts';
@@ -73,6 +74,7 @@ async function listView(app: App): Promise<Node[]> {
             ),
           ),
         ),
+    importSection(app),
     h(
       'p',
       { id: 'version', class: 'hint' },
@@ -167,6 +169,7 @@ async function auditView(app: App, view: Extract<View, { name: 'audit' }>): Prom
     detailsSection(audit, save),
     pagesSection(app, audit),
     findingsSection(app, audit),
+    exportSection(app, audit),
     deleteSection(app, audit),
   ];
 }
