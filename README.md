@@ -7,7 +7,7 @@ A browser extension for Chrome, Edge and Firefox that guides a manual accessibil
 
 Everything stays on your computer: no account, no server, no telemetry. See the [privacy policy](PRIVACY.md).
 
-Status: early development, not yet published in the browser stores. This version keeps audits in your browser: their pages, automated checks, checklist, findings and reviews, with export and import as zip files; reports follow (see the [changelog](CHANGELOG.md)).
+Status: early development, not yet published in the browser stores. This version keeps audits in your browser, started from the browser or from a scan's output folder: their pages, automated checks, checklist, findings with screenshots and reviews, with export and import as zip files; reports follow (see the [changelog](CHANGELOG.md)).
 
 ## Try it from source
 
@@ -24,6 +24,8 @@ Then load the built extension:
 - Firefox: open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and select `.output/firefox-mv3/manifest.json`.
 
 The toolbar button opens the audit interface: the side panel in Chrome and Edge, the sidebar in Firefox.
+
+To complement a scan, choose "Start from a scan" and pick the scan's output folder (the one with `results.json`), or a zip file of it. The scan's sample becomes the audit's pages, with its results and screenshots on each. For a page the scanner could not reach, or reached at another address, open the page you actually audit (signed in, for example) and choose "Use the address of the page in the current tab" on that page's screen: results from the browser are then matched with the scan's.
 
 To take a screenshot for a finding, press Alt+Shift+S on the page, or right-click the page and choose "Take a screenshot for the audit". You can change the shortcut in the browser's extension shortcuts settings. Screenshots wait in the side panel until you attach them to a finding; every screenshot, including image files you attach or paste, goes through a step where you black out personal data before it is kept.
 

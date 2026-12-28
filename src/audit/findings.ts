@@ -41,24 +41,55 @@ export function emptyFinding(options: {
 /**
  * A finding pre-filled from an automated result, for the auditor to edit
  * (EXTENSION.md section 5, step 4): its criteria, elements, severity and
- * the engine's description and fixes.
+ * the engine's description and fixes. A result from a scan keeps its
+ * element screenshots, and a site-wide one starts on every page of the
+ * audit linked to a scanned page it was found on.
  */
-export function findingFromIssue(issue: Issue, page: AuditPage, now?: Date): Finding {
+export function findingFromIssue(
+  issue: Issue,
+  page: AuditPage,
+  options: { now?: Date; audit?: Pick<Audit, 'pages' | 'scan'> } = {},
+): Finding {
   const fixes = [...new Set(issue.nodes.map((n) => n.summary).filter(Boolean))];
+  const screenshots = options.audit?.scan?.evidence ?? {};
   return {
-    ...emptyFinding({ pageIds: [page.id], criteria: issue.criteria, ...(now ? { now } : {}) }),
+    ...emptyFinding({
+      pageIds: options.audit ? issuePages(options.audit, issue, page.id) : [page.id],
+      criteria: issue.criteria,
+      ...(options.now ? { now: options.now } : {}),
+    }),
     title: issue.help,
     description: issue.description,
     severity: issue.impact ?? 'serious',
     foundWith: `Automated checks: ${issue.engine} rule ${issue.ruleId}`,
     recommendation: [...fixes, `More: ${issue.helpUrl}`].join('\n\n'),
-    elements: issue.nodes.map((n): PickedElement => ({
-      selector: n.selector,
-      ...(n.xpath ? { xpath: n.xpath } : {}),
-      html: redactSnippet(n.html),
-    })),
+    elements: issue.nodes.map((n): PickedElement => {
+      const shot = n.screenshot ? screenshots[n.screenshot] : undefined;
+      return {
+        selector: n.selector,
+        ...(n.xpath ? { xpath: n.xpath } : {}),
+        html: redactSnippet(n.html),
+        ...(shot ? { screenshot: shot } : {}),
+      };
+    }),
     fromIssue: issue.fingerprint,
   };
+}
+
+/**
+ * The audit pages an automated result is on: the page it was opened from,
+ * and for a site-wide result from a scan, every page linked to a scanned
+ * page it was found on, in the audit's order.
+ */
+export function issuePages(
+  audit: Pick<Audit, 'pages'>,
+  issue: Pick<Issue, 'pages'>,
+  pageId: string,
+): string[] {
+  const scanned = new Set(issue.pages ?? []);
+  return audit.pages
+    .filter((p) => p.id === pageId || (p.scanPage !== undefined && scanned.has(p.scanPage)))
+    .map((p) => p.id);
 }
 
 /**

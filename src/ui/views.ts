@@ -26,6 +26,7 @@ import { detailsForm } from './details-form.ts';
 import type { DetailsValues } from './details-form.ts';
 import { confirmDialog, formatTime, h, record } from './dom.ts';
 import { findingView } from './finding-view.ts';
+import { scanImportSection, scanSummary } from './scan-import.ts';
 import { pageView } from './page-view.ts';
 import { pagesSection, saveAndShow } from './pages.ts';
 
@@ -131,6 +132,7 @@ async function listView(app: App): Promise<Node[]> {
           ),
         ),
     ...(waiting ? [waiting] : []),
+    scanImportSection(app),
     importSection(app),
     h(
       'p',
@@ -224,6 +226,7 @@ async function auditView(app: App, view: Extract<View, { name: 'audit' }>): Prom
     h('h1', {}, auditName(audit)),
     await accessSection(app, audit),
     detailsSection(audit, save),
+    ...[scanSummary(audit)].filter((n) => n !== null),
     pagesSection(app, audit),
     findingsSection(app, audit),
     exportSection(app, audit),

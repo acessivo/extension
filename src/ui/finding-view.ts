@@ -27,6 +27,7 @@ import type { App, View } from './app.ts';
 import { showErrors } from './details-form.ts';
 import { confirmDialog, h, hidden, record, replace, uid } from './dom.ts';
 import { saveAndShow } from './pages.ts';
+import { evidenceImage } from './evidence.ts';
 import { screenshotsSection } from './screenshots.ts';
 
 type FindingViewState = Extract<View, { name: 'finding' }>;
@@ -40,7 +41,7 @@ function startingFinding(
   if (view.findingId) return findFinding(audit, view.findingId);
   if (view.fromIssue) {
     const issue = pageIssues(audit, page).find((i) => i.fingerprint === view.fromIssue);
-    return issue ? findingFromIssue(issue, page) : undefined;
+    return issue ? findingFromIssue(issue, page, { audit }) : undefined;
   }
   return emptyFinding({
     pageIds: [page.id],
@@ -166,6 +167,13 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
                   record('Name', el.name ?? 'none found'),
                 ),
                 h('pre', {}, h('code', {}, el.html)),
+                el.screenshot
+                  ? evidenceImage(
+                      app,
+                      el.screenshot,
+                      `Element ${String(index + 1)}: ${el.selector}`,
+                    )
+                  : null,
                 h(
                   'p',
                   { class: 'actions' },
@@ -430,13 +438,23 @@ export async function findingView(app: App, view: FindingViewState): Promise<Nod
       await deleteCaptures(app.db, shots.usedCaptures);
       let latest = saveFinding((await getAudit(app.db, audit.id)) ?? audit, changed);
       if (changed.fromIssue && isNew) {
-        latest = setReview(latest, {
-          fingerprint: changed.fromIssue,
-          pageId: page.id,
-          decision: 'confirmed',
-          reason: '',
-          findingId: changed.id,
+        // A site-wide result is confirmed on every chosen page it is on.
+        const fingerprint = changed.fromIssue;
+        const on = pageIds.filter((id) => {
+          const p = findPage(latest, id);
+          return (
+            id === page.id ||
+            (p !== undefined && pageIssues(latest, p).some((i) => i.fingerprint === fingerprint))
+          );
         });
+        for (const pageId of on)
+          latest = setReview(latest, {
+            fingerprint,
+            pageId,
+            decision: 'confirmed',
+            reason: '',
+            findingId: changed.id,
+          });
       }
       // A finding on a page fails its criteria there, unless the auditor
       // already recorded a result.

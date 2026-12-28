@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright';
 import type { BrowserContext, Page, Worker } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -686,6 +687,134 @@ describe('screenshots', () => {
     await expect.poll(() => panel.locator('.screenshots img').count()).toBe(1);
     await panel.close();
     await site.close();
+  });
+});
+
+/**
+ * The fixture scan (fixtures/scan), copied with its addresses moved to the
+ * port the fixture site runs on in this test.
+ */
+function fixtureScan(): string {
+  const dir = join(mkdtempSync(join(tmpdir(), 'acessivo-audit-')), 'fixture-scan');
+  cpSync(new URL('fixtures/scan/', root), dir, { recursive: true });
+  const results = join(dir, 'results.json');
+  writeFileSync(
+    results,
+    readFileSync(results, 'utf8').replaceAll('http://127.0.0.1:4174', server.url),
+  );
+  return dir;
+}
+
+describe('starting from a scan', () => {
+  it('opens a scan output folder, and links a scanned page to the signed-in page', async () => {
+    const dir = fixtureScan();
+    const panel = await openPanel();
+    await panel.getByLabel('Scan output folder').setInputFiles(dir);
+    await panel.getByRole('button', { name: 'Start audit from scan' }).click();
+    const heading = panel.getByRole('heading', { level: 1 });
+    await expect.poll(() => heading.textContent()).toBe(new URL(server.url).host);
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toMatch(/^Started .* from the scan, with 3 pages\./);
+    await expect
+      .poll(() => panel.getByRole('region', { name: 'Scan' }).textContent())
+      .toContain('Tool: @acessivo/scanner 1.0.0');
+    expect(await axeFailures(panel)).toEqual([]);
+
+    // The scan's failure on the home page, with its screenshot.
+    await panel.getByRole('button', { name: 'Evaluate Fixture Shop' }).click();
+    await expect.poll(() => heading.textContent()).toBe('Fixture Shop');
+    await expect
+      .poll(() => panel.getByRole('region', { name: 'In the scan' }).textContent())
+      .toContain('Chosen because: start page; home page');
+    await panel.getByText('1 element').click();
+    const shot = panel.getByRole('img', { name: 'The element in the scan: img' });
+    await expect
+      .poll(() => shot.evaluate((img: HTMLImageElement) => img.naturalWidth > 0))
+      .toBe(true);
+    await expect
+      .poll(() => panel.locator('#criterion-1-1-1').textContent())
+      .toContain('Automated: 1 failure.');
+    expect(await axeFailures(panel)).toEqual([]);
+
+    // The scanner was sent to the sign-in form from the account page: the
+    // auditor signs in and audits the account page as that scanned page.
+    const site = await context.newPage();
+    await signIn(site);
+    await useTab(site, panel);
+    await panel.getByRole('button', { name: 'Back to the audit' }).click();
+    await panel.getByRole('button', { name: 'Evaluate Sign in - Fixture Shop' }).nth(1).click();
+    await panel
+      .getByRole('button', { name: 'Use the address of the page in the current tab' })
+      .click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toBe(`Now audited at ${server.url}/account.`);
+    // Before the checks, the scan's site-wide item only; after, the
+    // account page's three failures too.
+    await expect.poll(() => panel.getByText(/^Reviewed: 0 of 1\./).count()).toBe(1);
+    await panel.getByRole('button', { name: 'Run automated checks on this page' }).click();
+    await expect.poll(() => panel.getByText(/^Reviewed: 0 of 4\./).count()).toBe(1);
+    // The scan's site-wide item and the browser's failures, side by side.
+    const results = panel.getByRole('region', { name: 'Automated results' });
+    expect(await results.textContent()).toContain('Found in: the scan (desktop)');
+    expect(await results.textContent()).toContain('Found in: the page as it loaded');
+
+    // Confirming the site-wide item records it on both linked sign-in pages.
+    await panel
+      .getByRole('button', { name: 'Fails: record a finding page-title-duplicate' })
+      .click();
+    await expect.poll(() => heading.textContent()).toBe('New finding');
+    const pages = panel.getByRole('group', { name: 'Pages' });
+    await expect.poll(() => pages.getByRole('checkbox', { checked: true }).count()).toBe(2);
+    await panel.getByRole('button', { name: 'Save finding' }).click();
+    await expect.poll(() => panel.getByRole('status').textContent()).toMatch(/^Finding saved\./);
+    await panel.getByRole('button', { name: 'Back to the audit' }).click();
+    await panel.getByRole('button', { name: 'Evaluate Sign in - Fixture Shop' }).first().click();
+    await expect
+      .poll(() =>
+        panel
+          .getByText(
+            'Your review: confirmed as the finding "Check that pages with different content have different titles".',
+          )
+          .count(),
+      )
+      .toBe(1);
+    // Reviewed: the link cannot change any more.
+    await expect.poll(() => panel.getByLabel('Scanned page').isDisabled()).toBe(true);
+    expect(await axeFailures(panel)).toEqual([]);
+    await site.close();
+    await panel.close();
+  });
+
+  it('opens a zip file of the folder, and refuses what is not a scan', async () => {
+    const dir = fixtureScan();
+    const zip = join(dirname(dir), 'scan.zip');
+    writeFileSync(
+      zip,
+      zipSync({
+        'fixture-scan/results.json': readFileSync(join(dir, 'results.json')),
+        'fixture-scan/evidence/page-01-desktop.png': readFileSync(
+          join(dir, 'evidence/page-01-desktop.png'),
+        ),
+      }),
+    );
+    const panel = await openPanel();
+    await panel.getByLabel('Or a zip file of the folder').setInputFiles(zip);
+    await panel.getByRole('button', { name: 'Start audit from scan' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toMatch(/with 3 pages\. \d+ screenshots the results name were not in it\./);
+
+    await panel.getByRole('button', { name: 'All audits' }).click();
+    const other = join(dirname(dir), 'other.zip');
+    writeFileSync(other, zipSync({ 'notes/readme.txt': strToU8('hello') }));
+    await panel.getByLabel('Or a zip file of the folder').setInputFiles(other);
+    await panel.getByRole('button', { name: 'Start audit from scan' }).click();
+    await expect
+      .poll(() => panel.getByRole('status').textContent())
+      .toMatch(/^The scan could not be opened\. There is no results\.json in it\./);
+    await panel.close();
   });
 });
 

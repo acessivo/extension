@@ -5,3 +5,4 @@ coverage/
 package-lock.json
 # Prose, kept as written.
 CHANGELOG.md
+fixtures/scan/
