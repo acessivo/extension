@@ -8,6 +8,7 @@ import { getAudit } from '../storage/db.ts';
 import { currentWebPage } from '../tabs.ts';
 import type { App, View } from './app.ts';
 import { confirmDialog, formatTime, h, hidden, record, uid } from './dom.ts';
+import { checklistSection } from './checklist.ts';
 import { saveAndShow } from './pages.ts';
 
 type PageViewState = Extract<View, { name: 'page' }>;
@@ -69,6 +70,7 @@ export async function pageView(app: App, view: PageViewState): Promise<Node[]> {
     ),
     checksSection(app, audit, page),
     resultsSection(issues, audit.selection.wcagVersion),
+    checklistSection(app, audit, page, view.focus),
   ];
 }
 

@@ -156,3 +156,22 @@ h4 {
   font-size: 1rem;
   margin-bottom: 0.25rem;
 }
+
+.checklist {
+  list-style: none;
+  padding: 0;
+}
+
+.checklist > li {
+  margin-bottom: 0.5rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.choices.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
