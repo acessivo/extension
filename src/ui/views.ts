@@ -12,12 +12,19 @@ import type { Audit } from '../audit/types.ts';
 import { grantedPatterns, removePatterns, requestPatterns } from '../permissions.ts';
 import { SEVERITY_LABELS } from '../audit/findings.ts';
 import { SCANNER_VERSION, compareCriteria, profile } from '../scanner.ts';
-import { deleteAudit, getAudit, listAudits, saveAudit } from '../storage/db.ts';
+import {
+  deleteAudit,
+  deleteCaptures,
+  getAudit,
+  listAudits,
+  listCaptures,
+  saveAudit,
+} from '../storage/db.ts';
 import type { App, Render, View } from './app.ts';
 import { exportSection, importSection } from './archive.ts';
 import { detailsForm } from './details-form.ts';
 import type { DetailsValues } from './details-form.ts';
-import { formatTime, h, record } from './dom.ts';
+import { confirmDialog, formatTime, h, record } from './dom.ts';
 import { findingView } from './finding-view.ts';
 import { pageView } from './page-view.ts';
 import { pagesSection, saveAndShow } from './pages.ts';
@@ -37,8 +44,57 @@ export const render: Render = async (app, view) => {
   }
 };
 
+/**
+ * Screenshots taken from pages and not attached to any finding yet: they
+ * may show personal data, so the auditor can see and delete them here too
+ * (EXTENSION.md section 10).
+ */
+async function waitingSection(app: App): Promise<HTMLElement | null> {
+  const waiting = await listCaptures(app.db);
+  if (waiting.length === 0) return null;
+  const count = waiting.length === 1 ? '1 screenshot' : `${String(waiting.length)} screenshots`;
+  return h(
+    'section',
+    { 'aria-labelledby': 'waiting' },
+    h('h2', { id: 'waiting' }, 'Screenshots waiting'),
+    h(
+      'p',
+      {},
+      `${count} taken from pages, not attached to a finding yet. Open a finding to black them out and attach them.`,
+    ),
+    h(
+      'p',
+      {},
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            void confirmDialog({
+              title: `Delete ${count} waiting?`,
+              text: 'They are deleted from this browser and cannot be attached any more.',
+              confirm: 'Delete',
+              cancel: 'Keep them',
+            }).then(async (yes) => {
+              if (!yes) return;
+              await deleteCaptures(
+                app.db,
+                waiting.map((c) => c.id),
+              );
+              await app.show({ name: 'list' });
+              app.announce('Waiting screenshots deleted.');
+            });
+          },
+        },
+        'Delete waiting screenshots',
+      ),
+    ),
+  );
+}
+
 async function listView(app: App): Promise<Node[]> {
   const audits = await listAudits(app.db);
+  const waiting = await waitingSection(app);
   return [
     h('h1', {}, 'Acessivo Audit'),
     h(
@@ -74,6 +130,7 @@ async function listView(app: App): Promise<Node[]> {
             ),
           ),
         ),
+    ...(waiting ? [waiting] : []),
     importSection(app),
     h(
       'p',

@@ -2,7 +2,7 @@ import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 
 import { AUDIT_FORMAT_VERSION } from '../audit/types.ts';
-import type { Audit, Evidence } from '../audit/types.ts';
+import type { Audit, Capture, Evidence } from '../audit/types.ts';
 
 /**
  * Audits and their evidence, kept in the extension's IndexedDB on the
@@ -13,11 +13,13 @@ import type { Audit, Evidence } from '../audit/types.ts';
  * to the audit itself are handled by migrateAudit, when an audit is read.
  */
 export const DB_NAME = 'acessivo-audit';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 interface AuditDb extends DBSchema {
   audits: { key: string; value: Audit; indexes: { updatedAt: string } };
   evidence: { key: string; value: Evidence; indexes: { auditId: string } };
+  /** Screenshots taken from a page and not yet attached to a finding (version 2). */
+  captures: { key: string; value: Capture; indexes: { takenAt: string } };
 }
 
 export type Db = IDBPDatabase<AuditDb>;
@@ -30,6 +32,10 @@ export function openAuditDb(name: string = DB_NAME): Promise<Db> {
         audits.createIndex('updatedAt', 'updatedAt');
         const evidence = db.createObjectStore('evidence', { keyPath: 'id' });
         evidence.createIndex('auditId', 'auditId');
+      }
+      if (oldVersion < 2) {
+        const captures = db.createObjectStore('captures', { keyPath: 'id' });
+        captures.createIndex('takenAt', 'takenAt');
       }
     },
   });
@@ -95,4 +101,24 @@ export async function listEvidence(db: Db, auditId: string): Promise<Evidence[]>
 
 export async function deleteEvidence(db: Db, id: string): Promise<void> {
   await db.delete('evidence', id);
+}
+
+/** Deletes several evidence files, for example a finding's when it is deleted. */
+export async function deleteEvidenceList(db: Db, ids: string[]): Promise<void> {
+  const tx = db.transaction('evidence', 'readwrite');
+  await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
+}
+
+export async function saveCapture(db: Db, capture: Capture): Promise<void> {
+  await db.put('captures', capture);
+}
+
+/** Screenshots waiting to be attached, oldest first. */
+export async function listCaptures(db: Db): Promise<Capture[]> {
+  return db.getAllFromIndex('captures', 'takenAt');
+}
+
+export async function deleteCaptures(db: Db, ids: string[]): Promise<void> {
+  const tx = db.transaction('captures', 'readwrite');
+  await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
 }

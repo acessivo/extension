@@ -562,6 +562,7 @@ function findingsSection(ctx: ResultContext): HTMLElement {
                 record('Severity', SEVERITY_LABELS[f.severity]),
                 f.pageIds.length > 1 ? record('Pages', String(f.pageIds.length)) : null,
                 record('Elements', String(f.elements.length)),
+                record('Screenshots', String(f.evidence.length)),
               ),
             ),
           ),

@@ -4,8 +4,14 @@ import { describe, expect, it } from 'vitest';
 
 import { emptyDetails, makeSelection, newAudit } from '../audit/audit.ts';
 import type { Audit } from '../audit/types.ts';
+import { openDB } from 'idb';
+
 import {
   deleteAudit,
+  deleteCaptures,
+  deleteEvidenceList,
+  listCaptures,
+  saveCapture,
   getAudit,
   getEvidence,
   listAudits,
@@ -72,5 +78,52 @@ describe('migrateAudit', () => {
     expect(() => migrateAudit(null)).toThrow(/not an Acessivo Audit audit/);
     expect(() => migrateAudit({ formatVersion: 'one' })).toThrow(/no valid format version/);
     expect(() => migrateAudit({ formatVersion: 99 })).toThrow(/newer version.*format 99/);
+  });
+
+  it('keeps screenshots waiting to be attached, oldest first, and deletes them', async () => {
+    const db = await fresh();
+    const capture = (id: string, takenAt: string) => ({
+      id,
+      type: 'image/png',
+      data: new Blob(['png'], { type: 'image/png' }),
+      url: 'https://example.com/account',
+      title: 'Account',
+      takenAt,
+    });
+    await saveCapture(db, capture('b', '2026-12-28T10:00:00Z'));
+    await saveCapture(db, capture('a', '2026-12-28T09:00:00Z'));
+    expect((await listCaptures(db)).map((c) => c.id)).toEqual(['a', 'b']);
+    await deleteCaptures(db, ['a']);
+    expect((await listCaptures(db)).map((c) => c.id)).toEqual(['b']);
+  });
+
+  it('deletes several evidence files at once', async () => {
+    const db = await fresh();
+    for (const id of ['e1', 'e2', 'e3'])
+      await saveEvidence(db, {
+        id,
+        auditId: 'x',
+        type: 'image/png',
+        data: new Blob(['png']),
+        createdAt: '2026-12-28T00:00:00Z',
+        redacted: true,
+      });
+    await deleteEvidenceList(db, ['e1', 'e3']);
+    expect((await listEvidence(db, 'x')).map((e) => e.id)).toEqual(['e2']);
+  });
+
+  it('upgrades a database from version 1, keeping its audits', async () => {
+    const name = `test-upgrade-${String((count += 1))}`;
+    const old = await openDB(name, 1, {
+      upgrade(db) {
+        db.createObjectStore('audits', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
+        db.createObjectStore('evidence', { keyPath: 'id' }).createIndex('auditId', 'auditId');
+      },
+    });
+    await old.put('audits', audit('kept', '2026-12-01T00:00:00Z'));
+    old.close();
+    const db = await openAuditDb(name);
+    expect((await listAudits(db)).map((a) => a.id)).toEqual(['kept']);
+    expect(await listCaptures(db)).toEqual([]);
   });
 });

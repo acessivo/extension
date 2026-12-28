@@ -1,4 +1,5 @@
 import type { Db } from '../storage/db.ts';
+import type { CaptureMessage } from '../tools/capture.ts';
 import { h, replace } from './dom.ts';
 
 /** The screens of the side panel. */
@@ -24,6 +25,13 @@ export interface App {
   show(view: View): Promise<void>;
   /** Says something to screen reader users, and shows it, without moving focus. */
   announce(message: string): void;
+  /** Runs when the current screen is replaced: to remove its listeners and free its images. */
+  onLeave(cleanup: () => void): void;
+  /**
+   * What the current screen does when a screenshot is taken from the page;
+   * cleared when the screen changes. Without one, the screenshot is only announced.
+   */
+  onCapture: ((message: CaptureMessage) => void) | undefined;
 }
 
 export type Render = (app: App, view: View) => Promise<Node[]>;
@@ -41,9 +49,18 @@ export function startApp(options: {
 }): App {
   const { main, status, render } = options;
   let clear: number | undefined;
+  let cleanups: (() => void)[] = [];
   const app: App = {
     db: options.db,
+    onCapture: undefined,
+    onLeave(cleanup) {
+      cleanups.push(cleanup);
+    },
     async show(view) {
+      const leaving = cleanups;
+      cleanups = [];
+      app.onCapture = undefined;
+      for (const cleanup of leaving) cleanup();
       const nodes = await render(app, view);
       replace(main, ...nodes);
       const heading = main.querySelector('h1');

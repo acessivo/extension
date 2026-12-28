@@ -25,13 +25,16 @@ Then load the built extension:
 
 The toolbar button opens the audit interface: the side panel in Chrome and Edge, the sidebar in Firefox.
 
+To take a screenshot for a finding, press Alt+Shift+S on the page, or right-click the page and choose "Take a screenshot for the audit". You can change the shortcut in the browser's extension shortcuts settings. Screenshots wait in the side panel until you attach them to a finding; every screenshot, including image files you attach or paste, goes through a step where you black out personal data before it is kept.
+
 ## Permissions
 
 The extension asks for no access to any site when it is installed. It asks for access to the sites of an audit only, when you start that audit, and you can remove it from the audit at any time.
 
 - Side panel (Chrome and Edge): the audit interface.
 - Unlimited storage: audits and their screenshots are kept in the browser on your computer, and can grow beyond the usual storage limit.
-- Active tab: to suggest the site in front of you when you start an audit.
+- Active tab: to suggest the site in front of you when you start an audit, and to take a screenshot of the tab when you press the screenshot shortcut or choose "Take a screenshot for the audit" from the page's context menu. Only those two actions of yours allow a screenshot, and only of the tab you are on.
+- Context menus: the "Take a screenshot for the audit" item in the page's context menu.
 - Scripting: to run the automated checks (axe-core) and read the page inventory in a page of an audit's sites, when you ask for it. They run apart from the page's own scripts and only read the page.
 
 ## Responsible use
